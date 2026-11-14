@@ -1,4 +1,4 @@
-FROM registry.fedoraproject.org/fedora-minimal:43 AS fc43-x86_64
+FROM registry.fedoraproject.org/fedora-minimal:44 AS fc44-x86_64
 COPY entrypoint.sh /usr/local/bin/
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 RUN chmod +x /usr/local/bin/entrypoint.sh && \
@@ -13,4 +13,6 @@ pip3 cache purge && \
 microdnf --assumeyes clean all && \
 rm /etc/rpm/* -rf
 
-FROM fc43-x86_64 AS fc44-x86_64
+FROM fc44-x86_64 AS fc43-x86_64
+
+FROM fc44-x86_64 AS fc45-x86_64

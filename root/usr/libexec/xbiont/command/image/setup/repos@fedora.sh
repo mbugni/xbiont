@@ -7,7 +7,9 @@
 
 echo 'Importing GPG keys'
 releasever=$(rpm --eval '%{fedora}')
-rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-primary
+key="/usr/share/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-primary"
+[ -f "$key" ] || key="/etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-$releasever-primary"
+rpm --import "$key"
 
 echo 'Disabling weak dependencies installation'
 echo "install_weak_deps=False" >> /etc/dnf/dnf.conf

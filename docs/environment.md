@@ -23,7 +23,7 @@ They are used to configure the symbiont image during the build process.
 | Debian       | debian      | 11               | i686, x86_64     |
 | Debian       | debian      | 12, 13           | x86_64           |
 | CentOS       | centos      | 10               | x86_64           |
-| Fedora       | fedora      | 43, 44           | x86_64           |
+| Fedora       | fedora      | 43, 44, 45       | x86_64           |
 
 ### Supported seat platforms
 

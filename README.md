@@ -32,6 +32,7 @@ The following table illustrates the supported distributions and their intended t
 | CentOS 10    | x86_64 v3    | 2025-now     | KDE Plasma 6.x  |
 | Fedora 43    | x86_64       | 2025-now     | KDE Plasma 6.x  |
 | Fedora 44    | x86_64       | 2025-now     | KDE Plasma 6.x  |
+| Fedora 45    | x86_64       | 2025-now     | KDE Plasma 6.x  |
 
 ## Basic components
 
