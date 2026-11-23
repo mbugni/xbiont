@@ -29,9 +29,11 @@ for i in "${!steps[@]}"; do
         x::install_error missing_step "Install step '$X_INSTALL_STEP' is not implemented"
         exit 1
     fi
-    if ! ( x::install_state_load; source "$script" ); then
-        x::install_error step_failed "Step '$X_INSTALL_STEP' failed"
-        exit 1
-    fi
+    # Each step runs in a subshell with errexit active: a failing command
+    # aborts the step and the whole install. The ERR trap is cleared inside
+    # so the failure is reported once, by the parent, with step context
+    # ('if ! ( ... )' would suppress errexit inside the subshell)
+    ( trap - ERR; x::install_state_load; source "$script" )
 done
+unset X_INSTALL_STEP
 jq -cn --arg execution "$X_INSTALL_EXECUTION" '{version:1,type:"completed",success:true,execution:$execution}'

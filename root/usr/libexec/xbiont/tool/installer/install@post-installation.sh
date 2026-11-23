@@ -5,11 +5,6 @@
 #
 # tool/installer/install@post-installation: perform additional tasks after installation
 
-x::export_with_default 'X_INSTALL_PERCENTAGE_MIN' "0"
-x::export_with_default 'X_INSTALL_PERCENTAGE_MAX' "100"
-x::export_with_default 'X_INSTALL_TARGET_ROOT' "/mnt/target"
-x::export_with_default 'X_INSTALL_EXECUTION' "dryrun"
-
 x::install_progress $X_INSTALL_PERCENTAGE_MIN "Finalizing the installation..."
 
 # Configure plasma-setup to run once at first login and finalize the
@@ -27,8 +22,15 @@ x::install_exec sh -c "journalctl -b --no-pager > '$X_INSTALL_TARGET_ROOT/var/lo
 
 # Restore SELinux contexts on the copied filesystem
 if command -v restorecon > /dev/null || [ "$X_INSTALL_EXECUTION" = dryrun ]; then
+    # FAT filesystems cannot store SELinux contexts: skip a mounted ESP
+    restorecon_excludes=()
+    if [ "$X_INSTALL_BOOT_TYPE" = "UEFI" ]; then
+        restorecon_excludes=(-e "$X_INSTALL_TARGET_ROOT/boot/efi")
+    fi
     for relabel_dir in boot dev etc root usr/lib usr/lib64 var/lib var/log; do
-        x::install_exec restorecon -R "$X_INSTALL_TARGET_ROOT/$relabel_dir"
+        # Missing paths are skipped, like Anaconda's SetContextsTask
+        [ "$X_INSTALL_EXECUTION" = dryrun ] || [ -d "$X_INSTALL_TARGET_ROOT/$relabel_dir" ] || continue
+        x::install_exec restorecon -R "${restorecon_excludes[@]}" "$X_INSTALL_TARGET_ROOT/$relabel_dir"
     done
 fi
 

@@ -110,6 +110,9 @@
 		<package name="svgpart"/>
 		<package name="sweeper"/>
 		<package name="xdg-desktop-portal-kde"/>
+		<!-- Python Qt bindings for the xbiont graphical tools -->
+		<package name="python3-QtPy"/>
+		<package name="python3-pyqt6-base"/>
 	</packages>
 	<packages type="image" profiles="Desktop-it_IT">
 		<package name="kde-l10n-it"/>

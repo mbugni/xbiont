@@ -5,10 +5,6 @@
 #
 # tool/installer/wizard@summary: validate the installation plan
 
-x::export_with_default 'X_INSTALL_TARGET_ROOT' "/mnt/target"
-x::export_with_default 'X_INSTALL_LIVE_IMAGE' "/dev/mapper/live-base"
-x::export_with_default 'X_INSTALL_ESP_SIZE' "268435456"
-
 target=$(x::install_targets | jq -c --arg path "/dev/$X_INSTALL_PARTITION_NAME" '.targets[] | select(.path == $path)')
 if [ -z "$target" ]; then
     x::install_error invalid_target "Select an eligible storage device"
@@ -54,7 +50,6 @@ fi
 # measure it, skipping what does not land on the root partition: API
 # filesystems, the ESP content (copied to the EFI partition), and boot
 # files that are deleted and regenerated during the install
-x::export_with_default 'X_INSTALL_LIVE_SOURCE' "/run/install-source"
 required_size=''
 image_mount=$(x::install_live_mount)
 own_mount=''
@@ -67,6 +62,14 @@ if [ -n "$image_mount" ] && [ -d "$image_mount" ]; then
         --exclude='dev' --exclude='proc' --exclude='sys' --exclude='run' --exclude='tmp/*' \
         --exclude='boot/efi' --exclude='boot/loader' --exclude='boot/*rescue*' \
         "$image_mount" 2>/dev/null | cut -f1 || true)
+elif [ "$X_SYSTEM_LIFECYCLE" = live ]; then
+    # No mounted view of the image exists — e.g. dracut-live boots an
+    # ext4 live-rw snapshot while live-base stays unmounted. Measure the
+    # running root's used space instead: same content plus the small
+    # live delta and a few copied-on-disk files, so it overestimates
+    # slightly — the safe direction. df needs no read permissions on
+    # the files themselves, unlike an unprivileged du of /.
+    required_size=$(df --block-size=1 --output=used / 2>/dev/null | tail -n1 | tr -d ' ')
 fi
 if [ -n "$own_mount" ]; then
     umount -l "$image_mount" 2>/dev/null || true
@@ -76,20 +79,19 @@ capacity_size=$(jq -r '.size_bytes - (if .kind == "disk" then 270532608 else 0 e
 if [[ "$required_size" =~ ^[0-9]+$ ]]; then
     # Headroom over the pure image size for regenerated initramfs, boot
     # artifacts, filesystem metadata and first-boot writes
-    x::export_with_default 'X_INSTALL_SIZE_MARGIN' "10"
     required_size=$(( required_size + required_size * X_INSTALL_SIZE_MARGIN / 100 ))
     if [ "$capacity_size" -lt "$required_size" ]; then
         x::install_error insufficient_space "The proposed root partition is too small for the live image"
         exit 1
     fi
 else
-    warnings=$(jq -cn '["Live image size could not be measured; root capacity cannot be verified."]')
+    warnings=$(jq -cn '[{field:"target",message:"Live image size could not be measured; root capacity cannot be verified."}]')
 fi
 
 # Boot-mode checks
 if [ "$X_INSTALL_BOOT_TYPE" = UEFI ]; then
     if [ ! -d /sys/firmware/efi ]; then
-        warnings=$(jq -c '. + ["The system was not booted in UEFI mode; a UEFI bootloader may not be registered."]' <<< "$warnings")
+        warnings=$(jq -c '. + [{field:"boot_mode",message:"The system was not booted in UEFI mode; a UEFI bootloader may not be registered."}]' <<< "$warnings")
     fi
     if [ "$(jq -r .kind <<< "$target")" = part ]; then
         install_esp_partition=$(x::install_esp_partition)
@@ -103,33 +105,59 @@ if [ "$X_INSTALL_BOOT_TYPE" = UEFI ]; then
                 x::install_error esp_too_small "The EFI System Partition is too small (${esp_size} bytes)"
                 exit 1
             elif [ "$esp_size" -lt "$X_INSTALL_ESP_SIZE" ]; then
-                warnings=$(jq -c --arg esp "$install_esp_partition" '. + ["The EFI System Partition on \($esp) is smaller than the recommended 256 MiB."]' <<< "$warnings")
+                warnings=$(jq -c --arg esp "$install_esp_partition" '. + [{field:"boot_mode",message:"The EFI System Partition on \($esp) is smaller than the recommended 256 MiB."}]' <<< "$warnings")
             fi
+        fi
+    fi
+elif [ "$X_INSTALL_BOOT_TYPE" = MBR ]; then
+    if [ "$(jq -r .kind <<< "$target")" = part ]; then
+        # GRUB embeds its core image in a BIOS boot partition (EF02):
+        # without one on the disk the MBR install cannot proceed
+        if ! lsblk -nlo PARTTYPE "$install_target_disk" 2>/dev/null \
+            | grep -qi '21686148-6449-6e6f-744e-656564454649'; then
+            x::install_error missing_bios_boot "No BIOS boot partition found on the target disk"
+            exit 1
         fi
     fi
 fi
 
-case "$X_DISTRO_ID" in
-debian) install_fs_type="ext4" ;;
-*) install_fs_type="xfs" ;;
-esac
+if x::install_physical_allowed; then
+    install_physical=true
+else
+    install_physical=false
+fi
+if [ "$X_INSTALL_EXECUTION" = "physical" ]; then
+    install_warning_prefix="This will"
+else
+    install_warning_prefix="A real installation would"
+fi
+install_target_kind=$(x::install_target_type)
+if [ "$install_target_kind" = "disk" ]; then
+    install_warning="$install_warning_prefix erase the selected disk."
+else
+    install_warning="$install_warning_prefix format the selected root partition."
+fi
 jq -cn \
     --argjson target "$target" \
     --arg boot "$X_INSTALL_BOOT_TYPE" \
-    --arg fs "$install_fs_type" \
+    --arg fs "$X_INSTALL_FS_TYPE" \
     --argjson warnings "$warnings" \
+    --arg execution "$X_INSTALL_EXECUTION" \
+    --argjson physical "$install_physical" \
+    --arg warning "$install_warning" \
     '{
         version: 1,
         type: "plan",
         target: $target,
         boot_mode: $boot,
-        execution: "dryrun",
+        execution: $execution,
+        physical: $physical,
         filesystem: $fs,
         layout: (if $target.kind == "disk"
-            then "Fresh GPT · 256 MiB ESP · remaining space for root"
+            then (if $boot == "UEFI" then "Fresh GPT · 256 MiB ESP · remaining space for root"
+                  elif $boot == "MBR" then "Fresh GPT · BIOS boot partition · remaining space for root"
+                  else "Fresh GPT · root partition" end)
             else "Format selected partition as root" end),
-        warning: (if $target.kind == "disk"
-            then "A real installation would erase the selected disk."
-            else "A real installation would format the selected root partition." end),
+        warning: $warning,
         warnings: $warnings
     }'

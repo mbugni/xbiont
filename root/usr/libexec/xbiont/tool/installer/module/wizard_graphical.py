@@ -1,8 +1,7 @@
-import json
 import sys
 from pathlib import Path
 
-from qtpy import QtCore, QtWidgets
+from qtpy import QtCore, QtGui, QtWidgets
 
 
 # The module directory is not on sys.path when this file is loaded through
@@ -11,17 +10,46 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from wizard_backend import Backend
 
 
+# Review list row styles: background color encodes the nature of the
+# message — verified facts, warnings and notices — while the symbol
+# column uses brighter shades of the same hues
+REVIEW_CHECK = ("#d4edda", "#2e7d32", "✓")
+REVIEW_WARNING = ("#fff3cd", "#e65100", "⚠")
+REVIEW_INFO = ("#dbeafe", "#1565c0", "🛈")
+
+
+class ReviewTextDelegate(QtWidgets.QStyledItemDelegate):
+    """Paints word-wrapped text; QTableWidgetItem cannot wrap on its own."""
+
+    def paint(self, painter, option, index):
+        option = QtWidgets.QStyleOptionViewItem(option)
+        self.initStyleOption(option, index)
+        text = option.text
+        option.text = ""
+        painter.save()
+        background = index.data(QtCore.Qt.ItemDataRole.BackgroundRole)
+        if isinstance(background, QtGui.QBrush):
+            painter.fillRect(option.rect, background)
+        elif background is not None:
+            painter.fillRect(option.rect, QtGui.QBrush(background))
+        foreground = index.data(QtCore.Qt.ItemDataRole.ForegroundRole)
+        painter.setPen(foreground if isinstance(foreground, QtGui.QColor) else option.palette.color(QtGui.QPalette.ColorRole.Text))
+        rect = option.rect.adjusted(6, 2, -6, -2)
+        painter.drawText(rect, QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter | QtCore.Qt.TextFlag.TextWordWrap, text)
+        painter.restore()
+
+
 class Installer(QtWidgets.QWizard):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Xbiont Installer — Preview")
+        self.setWindowTitle("Xbiont Installer")
         self.resize(700, 500)
         self.setOption(QtWidgets.QWizard.WizardOption.NoBackButtonOnLastPage)
         self.running = False
         self.scan_process = None
         self.process = None
 
-        target_page, layout = self.create_page("Installation target", "Dry-run preview: no changes will be made to your devices.")
+        target_page, layout = self.create_page("Installation target", "Select the device that will host the installed system.")
         self.targets = QtWidgets.QTreeWidget()
         self.targets.setHeaderLabels(["Target", "Size", "Type", "Description"])
         self.targets.setRootIsDecorated(False)
@@ -49,42 +77,33 @@ class Installer(QtWidgets.QWizard):
         layout.addWidget(boot_group)
         layout.addStretch()
 
-        self.review_page, layout = self.create_page("Review installation", "Check your choices before starting the preview.")
-        self.review_values = {}
-        for title, fields in (
-            ("Storage", ("Target", "Layout")),
-            ("Installation", ("Boot mode", "Execution")),
-        ):
-            group = QtWidgets.QGroupBox(title)
-            rows = QtWidgets.QFormLayout(group) if title == "Storage" else QtWidgets.QHBoxLayout(group)
-            if isinstance(rows, QtWidgets.QFormLayout):
-                rows.setLabelAlignment(QtCore.Qt.AlignmentFlag.AlignRight | QtCore.Qt.AlignmentFlag.AlignVCenter)
-                rows.setFieldGrowthPolicy(QtWidgets.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-                rows.setVerticalSpacing(6)
-            for field in fields:
-                value = QtWidgets.QLabel()
-                value.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-                value.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
-                value.setWordWrap(True)
-                value.setAccessibleName(field)
-                self.review_values[field] = value
-                if isinstance(rows, QtWidgets.QFormLayout):
-                    rows.addRow(f"{field}:", value)
-                else:
-                    rows.addWidget(value, 1)
-            layout.addWidget(group)
+        self.review_page, layout = self.create_page("Review installation", "Confirm the choices below before continuing.")
         self.review_warning = QtWidgets.QLabel()
         self.review_warning.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.review_warning.setWordWrap(True)
         layout.addWidget(self.review_warning)
-        notice = QtWidgets.QLabel("Dry-run preview only. No installation changes will be made, but administrator authorization is required to continue.")
-        notice.setWordWrap(True)
-        layout.addWidget(notice)
+        # Two columns: a narrow one for the status symbol and one for the
+        # message text; each row's background encodes the message nature
+        self.review_list = QtWidgets.QTableWidget(0, 2)
+        self.review_list.horizontalHeader().setVisible(False)
+        self.review_list.verticalHeader().setVisible(False)
+        self.review_list.setShowGrid(False)
+        self.review_list.setColumnWidth(0, 30)
+        self.review_list.horizontalHeader().setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.Stretch)
+        self.review_list.setEditTriggers(QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.review_list.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.review_list.horizontalHeader().sectionResized.connect(self.relayout_review_rows)
+        self.review_list.setItemDelegateForColumn(1, ReviewTextDelegate(self.review_list))
+        layout.addWidget(self.review_list)
+        self.physical_option = QtWidgets.QCheckBox("Perform the installation — erases the target device")
+        self.physical_option.setVisible(False)
+        self.physical_option.toggled.connect(self.execution_changed)
+        layout.addWidget(self.physical_option)
         layout.addStretch()
         self.review_page.setCommitPage(True)
-        self.setButtonText(QtWidgets.QWizard.WizardButton.CommitButton, "Start dry run")
+        self.setButtonText(QtWidgets.QWizard.WizardButton.CommitButton, "Start installation")
 
-        self.progress_page, layout = self.create_page("Installation preview", "Commands are recorded, not executed. Authorization is required to start the preview.")
+        self.progress_page, layout = self.create_page("Installation", "Administrator authorization is required to continue.")
         self.status = QtWidgets.QLabel("Ready")
         self.status.setWordWrap(True)
         layout.addWidget(self.status)
@@ -98,7 +117,7 @@ class Installer(QtWidgets.QWizard):
         layout.addWidget(self.details_toggle)
         self.details = QtWidgets.QPlainTextEdit()
         self.details.setReadOnly(True)
-        self.details.setPlaceholderText("Dry-run command log")
+        self.details.setPlaceholderText("Command log")
         self.details.setVisible(False)
         self.details_toggle.toggled.connect(self.details.setVisible)
         self.details_toggle.toggled.connect(lambda expanded: self.details_toggle.setArrowType(QtCore.Qt.ArrowType.DownArrow if expanded else QtCore.Qt.ArrowType.RightArrow))
@@ -167,11 +186,30 @@ class Installer(QtWidgets.QWizard):
             self.review_page.completeChanged.emit()
 
     def selections(self):
-        return {"target": self.targets.selectedItems()[0].text(0), "boot_mode": self.boot.checkedButton().property("boot_mode"), "execution": "dryrun"}
+        return {"target": self.targets.selectedItems()[0].text(0), "boot_mode": self.boot.checkedButton().property("boot_mode"), "execution": "physical" if self.physical_option.isChecked() else "dryrun"}
+
+    def execution_changed(self, _checked):
+        # The plan (warning text, capability) depends on the execution
+        # mode: refresh it when the user toggles the option
+        self.invalidate_plan()
+        if self.currentPage() is self.review_page:
+            self.request_plan()
+
+    def request_plan(self):
+        self.invalidate_plan()
+        generation = self.plan_generation
+        self.review_warning.setText("Validating selections…")
+        self.review_request = Backend(self, "summary", self.selections())
+        self.review_request.message.connect(lambda event: self.show_plan(event, generation))
+        self.review_request.diagnostic.connect(self.log_text)
+        self.review_request.finished.connect(lambda ok: self.review_failed(generation) if not ok else None)
+        self.review_request.start()
 
     def log_text(self, text):
         # Diagnostics go to the details pane and to stderr so they also
-        # land in the run log produced by the xbiont launcher
+        # land in the run log produced by the xbiont launcher. The backend
+        # log already records every command it runs, so no event-derived
+        # echo is needed in the pane
         self.details.insertPlainText(text)
         sys.stderr.write(text)
         sys.stderr.flush()
@@ -179,14 +217,7 @@ class Installer(QtWidgets.QWizard):
     def enter_page(self, _page_id):
         page = self.currentPage()
         if page is self.review_page:
-            self.invalidate_plan()
-            generation = self.plan_generation
-            self.review_warning.setText("Validating selections…")
-            self.review_request = Backend(self, "summary", self.selections())
-            self.review_request.message.connect(lambda event: self.show_plan(event, generation))
-            self.review_request.diagnostic.connect(self.log_text)
-            self.review_request.finished.connect(lambda ok: self.review_failed(generation) if not ok else None)
-            self.review_request.start()
+            self.request_plan()
         elif page is self.progress_page:
             self.start_preview()
         else:
@@ -208,18 +239,94 @@ class Installer(QtWidgets.QWizard):
             return
         self.plan = event
         target = event["target"]
-        values = {"Target": f"{target['path']} ({target['size_bytes'] / (1024 ** 3):.1f} GiB)", "Layout": event["layout"], "Boot mode": f"Boot mode: {event['boot_mode']}", "Execution": f"Execution: {event['execution']}"}
-        for field, value in values.items():
-            self.review_values[field].setText(value)
-        self.review_warning.setText("\n".join([event["warning"]] + event["warnings"]))
+        # The physical option is offered only when the backend reports
+        # it is supported on this system; it defaults to unchecked
+        physical = event.get("physical") is True
+        self.physical_option.setVisible(physical)
+        if not physical and self.physical_option.isChecked():
+            self.physical_option.setChecked(False)
+        self.fill_review_list(event, physical)
+        self.review_warning.setText("")
         self.review_page.completeChanged.emit()
+
+    def review_row(self, style, text, warning=None):
+        background, foreground, symbol = style
+        if warning:
+            # A field carrying warnings takes the warning style, with the
+            # details appended inline instead of adding a separate row
+            background, foreground, symbol = REVIEW_WARNING
+            text = f"{text} ({warning})"
+        brush = QtGui.QBrush(QtGui.QColor(background))
+        row = self.review_list.rowCount()
+        self.review_list.insertRow(row)
+        symbol_item = QtWidgets.QTableWidgetItem(symbol)
+        symbol_item.setTextAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        symbol_item.setForeground(QtGui.QColor(foreground))
+        symbol_item.setBackground(brush)
+        symbol_item.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled)
+        text_item = QtWidgets.QTableWidgetItem(text)
+        text_item.setBackground(brush)
+        text_item.setFlags(QtCore.Qt.ItemFlag.ItemIsEnabled | QtCore.Qt.ItemFlag.ItemIsSelectable)
+        self.review_list.setItem(row, 0, symbol_item)
+        self.review_list.setItem(row, 1, text_item)
+        self.review_list.setRowHeight(row, self.review_text_height(text))
+
+    def review_text_height(self, text):
+        # QTableWidgetItem has no word wrap: size the row for the wrapped
+        # text at the current text-column width
+        width = max(self.review_list.columnWidth(1), 1)
+        metrics = self.review_list.fontMetrics()
+        return metrics.boundingRect(QtCore.QRect(0, 0, width, 10000), QtCore.Qt.TextFlag.TextWordWrap, text).height() + 8
+
+    def relayout_review_rows(self, *_):
+        for row in range(self.review_list.rowCount()):
+            item = self.review_list.item(row, 1)
+            if item is not None:
+                self.review_list.setRowHeight(row, self.review_text_height(item.text()))
+
+    def clear_review_list(self):
+        self.review_list.setRowCount(0)
+
+    def fill_review_list(self, event, physical):
+        self.clear_review_list()
+        self.review_row(REVIEW_WARNING, event["warning"])
+        # Warnings are merged into the row of the field they refer to
+        warnings_by_field = {}
+        for warning in event["warnings"]:
+            warnings_by_field.setdefault(warning.get("field", "general"), []).append(warning["message"])
+
+        def field_warning(field):
+            messages = warnings_by_field.pop(field, [])
+            return "; ".join(messages) if messages else None
+
+        target = event["target"]
+        # The description carries the logical identity (filesystem label,
+        # partition label or disk model) so the destination is recognizable
+        description = f"{target['description']}, " if target.get("description") else ""
+        self.review_row(REVIEW_CHECK, f"Target: {target['path']} ({description}{target['size_bytes'] / (1024 ** 3):.1f} GiB)", field_warning("target"))
+        # The layout is only informative for whole-disk targets; for a
+        # partition it just restates the target and warning rows
+        if target.get("kind") == "disk":
+            self.review_row(REVIEW_CHECK, f"Layout: {event['layout']}", field_warning("layout"))
+        self.review_row(REVIEW_CHECK, f"Boot mode: {event['boot_mode']}", field_warning("boot_mode"))
+        for field, messages in warnings_by_field.items():
+            self.review_row(REVIEW_WARNING, f"{field}: {'; '.join(messages)}")
+        if physical:
+            notice = "Administrator authorization is required to continue."
+        else:
+            notice = "Dry-run preview only. No installation changes will be made, but administrator authorization is required to continue."
+        self.review_row(REVIEW_INFO, notice)
 
     def start_preview(self):
         self.running = True
         self.progress_page.completeChanged.emit()
         self.button(QtWidgets.QWizard.WizardButton.CancelButton).setEnabled(False)
         self.completed = False
-        self.process = Backend(self, "install", {"target": self.plan["target"]["path"], "boot_mode": self.plan["boot_mode"], "execution": "dryrun"})
+        self.execution = self.plan.get("execution", "dryrun")
+        physical = self.execution == "physical"
+        subtitle = "The installation will modify the selected device." if physical else "Commands are recorded, not executed."
+        self.progress_page.setSubTitle(subtitle + " Administrator authorization is required to continue.")
+        self.process = Backend(self, "install", {"target": self.plan["target"]["path"], "boot_mode": self.plan["boot_mode"], "execution": self.execution})
         self.process.message.connect(self.read_progress)
         self.process.diagnostic.connect(self.log_text)
         self.process.finished.connect(self.finished_preview)
@@ -229,19 +336,21 @@ class Installer(QtWidgets.QWizard):
         if event["type"] == "progress":
             self.progress.setValue(event["percent"])
             self.status.setText(event["message"])
-        elif event["type"] == "command":
-            self.details.appendPlainText(json.dumps(event["argv"], ensure_ascii=False))
-        elif event["type"] == "error":
-            self.log_text(event["message"] + "\n")
+        # 'command' events are machine records only — the stderr log
+        # already lists every command; 'error' messages arrive through
+        # the Backend's diagnostic signal
         elif event["type"] == "completed":
-            self.completed = event.get("success") is True and event.get("execution") == "dryrun"
+            self.completed = event.get("success") is True and event.get("execution") in ("dryrun", "physical")
 
     def finished_preview(self, success):
         self.running = False
         # A clean process exit is not enough: success also requires the
         # backend's explicit 'completed' event
         success = success and self.completed
-        self.status.setText("Dry run completed. No installation changes were made." if success else "Preview failed. Review the command log for details.")
+        if getattr(self, "execution", "dryrun") == "physical":
+            self.status.setText("Installation completed." if success else "Installation failed. Review the command log for details.")
+        else:
+            self.status.setText("Dry run completed. No installation changes were made." if success else "Preview failed. Review the command log for details.")
         if success:
             self.progress.setValue(100)
         self.progress_page.completeChanged.emit()

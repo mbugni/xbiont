@@ -5,13 +5,6 @@
 #
 # tool/installer/install@configuration: configure the target system
 
-x::export_with_default 'X_INSTALL_PERCENTAGE_MIN' "0"
-x::export_with_default 'X_INSTALL_PERCENTAGE_MAX' "100"
-x::export_with_default 'X_INSTALL_TARGET_ROOT' "/mnt/target"
-x::export_with_default 'X_INSTALL_FS_TYPE' "xfs"
-x::export_with_default 'X_INSTALL_ROOT_UUID' "UNKNOWN"
-x::export_with_default 'X_INSTALL_ESP_UUID' "UNKNOWN"
-
 x::install_progress $X_INSTALL_PERCENTAGE_MIN "Generating fstab..."
 
 # Rewrite /etc/fstab deterministically from the captured layout

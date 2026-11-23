@@ -5,11 +5,6 @@
 #
 # tool/installer/install@mounting: mount the target partitions
 
-x::export_with_default 'X_INSTALL_PERCENTAGE_MIN' "0"
-x::export_with_default 'X_INSTALL_PERCENTAGE_MAX' "100"
-x::export_with_default 'X_INSTALL_TARGET_ROOT' "/mnt/target"
-x::export_with_default 'X_INSTALL_EXECUTION' "dryrun"
-
 install_esp_partition=$(x::install_esp_partition)
 install_root_partition=$(x::install_root_partition)
 
@@ -26,7 +21,6 @@ fi
 if [ "$X_INSTALL_BOOT_TYPE" = "UEFI" ] && [ -n "$install_esp_partition" ]; then
     x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/boot/efi"
     x::install_exec mount -o uid=0,gid=0,fmask=0177,dmask=0077 "$install_esp_partition" "$X_INSTALL_TARGET_ROOT/boot/efi"
-    x::install_exec chcon --reference=/boot/efi "$X_INSTALL_TARGET_ROOT/boot/efi"
     if [ "$X_INSTALL_EXECUTION" != dryrun ]; then
         mountpoint -q "$X_INSTALL_TARGET_ROOT/boot/efi" || {
             x::install_error mount_failed "Unable to mount $install_esp_partition"
@@ -42,7 +36,18 @@ if [ "$X_INSTALL_BOOT_TYPE" = "UEFI" ] && [ -n "$install_esp_partition" ]; then
 fi
 
 # API filesystems so that chroot-based steps (kernel-install, dracut,
-# grub2-mkconfig) work on the target like on a booted system
+# grub2-mkconfig) work on the target like on a booted system.
+# The mountpoints do not exist on a freshly formatted root: create them
+# first or every mount below would fail
+x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/dev/pts" "$X_INSTALL_TARGET_ROOT/dev/shm" \
+    "$X_INSTALL_TARGET_ROOT/proc" "$X_INSTALL_TARGET_ROOT/sys" "$X_INSTALL_TARGET_ROOT/run" \
+    "$X_INSTALL_TARGET_ROOT/tmp"
+if [ -d /sys/fs/selinux ]; then
+    x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/sys/fs/selinux"
+fi
+if [ "$X_INSTALL_BOOT_TYPE" = "UEFI" ]; then
+    x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/sys/firmware/efi/efivars"
+fi
 x::install_exec mount --bind /dev "$X_INSTALL_TARGET_ROOT/dev"
 x::install_exec mount -t devpts devpts "$X_INSTALL_TARGET_ROOT/dev/pts"
 x::install_exec mount -t tmpfs tmpfs "$X_INSTALL_TARGET_ROOT/dev/shm"

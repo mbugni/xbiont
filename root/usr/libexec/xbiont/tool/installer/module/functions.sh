@@ -25,11 +25,32 @@ x::install_error() {
     jq -cn --arg code "$1" --arg message "$2" '{version:1,type:"error",code:$code,message:$message}'
 }
 
+# ERR trap handler: reports the failing install step when inside the
+# install pipeline, a generic backend failure otherwise
+x::install_on_error() {
+    if [ -n "${X_INSTALL_STEP:-}" ]; then
+        x::install_error step_failed "Install step '$X_INSTALL_STEP' failed"
+    else
+        x::install_error backend_failure "Backend request failed"
+    fi
+}
+
 x::install_exec() {
     # Record every command for the frontend log, then run it unless the
-    # execution mode is 'dryrun'. Command output must not pollute the JSON
-    # event stream, so it is redirected to stderr.
+    # execution mode is 'dryrun' ('physical' runs for real). Command
+    # output must not pollute the JSON event stream, so it is
+    # redirected to stderr.
     jq -cn --args '$ARGS.positional | {version:1,type:"command",argv:.}' -- "$@"
+    # An empty argument is always a scripting bug (device paths, flags and
+    # literals are never empty): refuse before the tool fails obscurely —
+    # in dryrun too, so the preview surfaces it instead of the real run
+    local arg
+    for arg in "$@"; do
+        if [ -z "$arg" ]; then
+            x::install_error internal_error "Empty command argument in: $*"
+            return 1
+        fi
+    done
     if [ "$X_INSTALL_EXECUTION" = dryrun ]; then
         x::install_log "dryrun: $*"
         sleep 0.1
@@ -51,6 +72,12 @@ x::install_write_file() {
     jq -cn --arg path "$path" '{version:1,type:"command",argv:["tee",$path]}'
     x::install_log "write: $path"
     printf '%s' "$content" > "$path"
+}
+
+# 'physical' execution (real changes) is currently allowed only on
+# Fedora 45; every other distro stays 'dryrun'-only
+x::install_physical_allowed() {
+    [ "${X_DISTRO_ID:-}" = "fedora" ] && [ "${X_DISTRO_VERSION%%.*}" = "45" ]
 }
 
 # State shared between install steps (each step runs in its own subshell,
@@ -120,22 +147,31 @@ x::install_root_partition() {
 
 x::install_esp_partition() {
     local disk=$(x::install_target_disk)
-    if [ "$(x::install_target_type)" == "disk" ]; then
-        x::install_partition_path "$disk" 1
-    else
-        lsblk -nlo NAME,PARTTYPE "$disk" 2>/dev/null \
-            | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print "/dev/" $1; exit }' || true
-    fi
+    lsblk -nlo NAME,PARTTYPE "$disk" 2>/dev/null \
+        | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print "/dev/" $1; exit }' || true
 }
 
 x::install_partition_number() {
     lsblk -dnlo PARTN "$1" 2>/dev/null | tr -d '[:space:]' || true
 }
 
-# Mountpoint of the live image, if already mounted by the live system
+# Mountpoint of the live image, if already mounted by the live system.
+# The canonical device name is tried first; when the live root is an
+# overlay, its first lowerdir is the mounted image even if the backing
+# device is named differently, and a plain squashfs mount is the last
+# resort.
 x::install_live_mount() {
-    x::export_with_default 'X_INSTALL_LIVE_IMAGE' "/dev/mapper/live-base"
-    findmnt -nro TARGET -S "$X_INSTALL_LIVE_IMAGE" 2>/dev/null | head -n1 || true
+    local mount
+    mount=$(findmnt -nro TARGET -S "$X_INSTALL_LIVE_IMAGE" 2>/dev/null | head -n1 || true)
+    if [ -z "$mount" ]; then
+        mount=$(findmnt -nro OPTIONS / 2>/dev/null | tr ',' '\n' \
+            | sed -n 's/^lowerdir=//p' | cut -d: -f1)
+        { [ -n "$mount" ] && [ -d "$mount" ]; } || mount=''
+    fi
+    if [ -z "$mount" ]; then
+        mount=$(findmnt -t squashfs -nro TARGET 2>/dev/null | head -n1 || true)
+    fi
+    printf '%s\n' "$mount"
 }
 
 # Kernel versions available on a filesystem root (e.g. the installed target

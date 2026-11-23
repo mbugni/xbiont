@@ -57,7 +57,7 @@ class Backend(QtCore.QObject):
                 required = {
                     "targets": {"targets": list},
                     "boot": {"options": list, "default": str},
-                    "plan": {"target": dict, "boot_mode": str, "execution": str, "layout": str, "warning": str, "warnings": list},
+                    "plan": {"target": dict, "boot_mode": str, "execution": str, "physical": bool, "layout": str, "warning": str, "warnings": list},
                     "progress": {"percent": int, "message": str},
                     "command": {"argv": list},
                     "error": {"code": str, "message": str},
@@ -75,7 +75,7 @@ class Backend(QtCore.QObject):
                     raise ValueError("Invalid boot options")
                 if event["type"] == "command" and any(not isinstance(value, str) for value in event["argv"]):
                     raise ValueError("Invalid command arguments")
-                if event["type"] == "plan" and any(not isinstance(value, str) for value in event["warnings"]):
+                if event["type"] == "plan" and any(not isinstance(w, dict) or any(not isinstance(w.get(key), str) for key in ("field", "message")) for w in event["warnings"]):
                     raise ValueError("Invalid plan warnings")
                 self.received = True
                 # Protocol errors fail closed: malformed output must not
