@@ -146,7 +146,6 @@ jq -cn \
     --argjson physical "$install_physical" \
     --arg warning "$install_warning" \
     '{
-        version: 1,
         type: "plan",
         target: $target,
         boot_mode: $boot,

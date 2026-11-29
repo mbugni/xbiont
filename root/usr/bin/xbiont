@@ -58,18 +58,20 @@ case "$X_ACTIONABLE_LOG_MODE" in
         ;;
 esac
 
-export X_ACTIONABLE_LOG_DIR="/var/log/${invoked_program}"
-
-# Ensure log directory exists
-if [ ! -d "$X_ACTIONABLE_LOG_DIR" ]; then
-    if [ "$(id -u)" -ne 0 ]; then
-        X_ACTIONABLE_LOG_DIR="/tmp/${invoked_program}"
-    fi
-    mkdir --parents $X_ACTIONABLE_LOG_DIR
-    chmod ugo+rwx $X_ACTIONABLE_LOG_DIR
+if [ "$(id -u)" -eq 0 ]; then
+    export X_ACTIONABLE_LOG_DIR="/var/log/${invoked_program}"
+    [ -d "$X_ACTIONABLE_LOG_DIR" ] || mkdir --parents "$X_ACTIONABLE_LOG_DIR"
+    chown root:root "$X_ACTIONABLE_LOG_DIR"
+    chmod 0755 "$X_ACTIONABLE_LOG_DIR"
+else
+    user_state_dir="${XDG_STATE_HOME:-$HOME/.local/state}"
+    export X_ACTIONABLE_LOG_DIR="${user_state_dir}/${invoked_program}"
+    [ -d "$X_ACTIONABLE_LOG_DIR" ] || mkdir --parents "$X_ACTIONABLE_LOG_DIR"
+    chmod 0700 "$X_ACTIONABLE_LOG_DIR"
 fi
 
 actionable_log_file="${X_ACTIONABLE_LOG_DIR}/${invoked_service}-${invoked_request}.log"
+[ -L "$actionable_log_file" ] && rm -f -- "$actionable_log_file"
 
 # 'file' merges diagnostics into the log; 'split' keeps stderr untouched so
 # structured output on stdout stays consumable (e.g. by frontend processes)

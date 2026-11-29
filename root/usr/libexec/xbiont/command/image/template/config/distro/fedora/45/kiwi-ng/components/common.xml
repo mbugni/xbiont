@@ -20,6 +20,8 @@
 		<package name="procps-ng"/>
 		<package name="selinux-policy-targeted"/>
 		<package name="sudo"/>
+		<package name="systemd-pam"/>
+		<package name="tar"/>
 		<package name="util-linux"/>
 		<!-- Firmware -->
 		<package name="linux-firmware"/>
@@ -57,6 +59,7 @@
 		<package name="wpa_supplicant"/>
 		<!-- Fileystem support -->
 		<package name="btrfs-progs"/>
+		<package name="cryptsetup"/>
 		<package name="dosfstools"/>
 		<package name="e2fsprogs"/>
 		<package name="exfatprogs"/>

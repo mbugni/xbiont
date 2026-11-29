@@ -36,4 +36,4 @@ for i in "${!steps[@]}"; do
     ( trap - ERR; x::install_state_load; source "$script" )
 done
 unset X_INSTALL_STEP
-jq -cn --arg execution "$X_INSTALL_EXECUTION" '{version:1,type:"completed",success:true,execution:$execution}'
+jq -cn --arg execution "$X_INSTALL_EXECUTION" '{type:"completed",success:true,execution:$execution}'

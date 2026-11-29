@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Massimiliano Bugni
 #
-# image-setup/setup@system: basic system image setup
+# image/setup/setup@system: basic system image setup
 
 x::log_info 'Setting up system image'
 
@@ -18,12 +18,25 @@ if [ -f /etc/machine-id ]; then
 	truncate -s 0 /etc/machine-id
 fi
 
+if [ -f /var/lib/systemd/random-seed ]; then
+	echo 'Remove random seed on pre generated images'
+	rm -f /var/lib/systemd/random-seed
+fi
+
 if [[ "$kiwi_profiles" == *"LiveSystemGraphical"* ]]; then
 	echo 'Setup graphical system'
 	systemctl set-default graphical.target
 else
 	echo 'Setup console system'
 	systemctl set-default multi-user.target
+fi
+
+if [ "$X_SEAT_PLATFORM" = 'Console' ]; then
+	echo 'Enable classic text console'
+	systemctl enable getty@.service
+elif [ -f /usr/lib/systemd/system/kmsconvt@.service ]; then
+	echo 'Enable kmscon VT console'
+	systemctl enable kmsconvt@.service
 fi
 
 x::log_info 'Enable xbiont services'

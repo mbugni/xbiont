@@ -3,6 +3,7 @@
 
 [Unit]
 Description=System wide setup
+After=systemd-user-sessions.service plymouth-quit.service systemd-logind.service dbus.service
 Before=getty@tty1.service
 Before=display-manager.service
 

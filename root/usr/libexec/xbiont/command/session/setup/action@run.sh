@@ -5,21 +5,26 @@
 #
 # session-setup/action@run: interactive session configuration
 
+if [ "$(id -un 2>/dev/null)" = "plasma-setup" ]; then
+    x::log_info 'Skipping session setup for the temporary plasma-setup wizard session'
+    exit 0
+fi
+
 X_DESKTOP_CODENAME="${XDG_CURRENT_DESKTOP:-$XDG_SESSION_DESKTOP}"
 
 case "$X_DESKTOP_CODENAME" in
     *TDE*|*Trinity*)
-        echo "Environment: Trinity Desktop"
+        x::log_info 'Environment: Trinity Desktop'
         export X_DESKTOP_CODENAME='trinity'
         export X_DESKTOP_VERSION='14_1'
         ;;
     *KDE*)
-        echo "Environment: KDE Plasma"
+        x::log_info 'Environment: KDE Plasma'
         export X_DESKTOP_CODENAME='plasma'
         export X_DESKTOP_VERSION="$(plasmashell --version | cut -d' ' -f2 | cut -d'.' -f1)"
         ;;
     *)
-        echo "Unknown desktop environment: '$X_DESKTOP_CODENAME'"
+        x::log_warning "Unknown desktop environment: '$X_DESKTOP_CODENAME'"
         ;;
 esac
 

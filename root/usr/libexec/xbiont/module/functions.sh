@@ -54,6 +54,18 @@ function x::log_error() {
     x::log_format 'ERROR' "$@"
 }
 
+function x::system_has_regular_user() {
+    local uid_min uid_max
+    uid_min=$(awk '$1 == "UID_MIN" { print $2; exit }' /etc/login.defs 2>/dev/null)
+    uid_max=$(awk '$1 == "UID_MAX" { print $2; exit }' /etc/login.defs 2>/dev/null)
+    uid_min=${uid_min:-1000}
+    uid_max=${uid_max:-65000}
+    getent passwd | awk -F: -v min="$uid_min" -v max="$uid_max" '
+        $3 >= min && $3 <= max && $1 != "liveuser" && $1 != "plasma-setup" { found=1; exit }
+        END { exit !found }
+    '
+}
+
 function x::execute_activations() {
     for script in "$@"; do
         local script_path="${X_ACTIONABLE_DIR}/${script}"

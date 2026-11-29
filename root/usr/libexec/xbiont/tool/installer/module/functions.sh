@@ -18,11 +18,11 @@ x::install_log() {
 }
 
 x::install_progress() {
-    jq -cn --arg step "${X_INSTALL_STEP:-}" --argjson percent "$1" --arg message "$2" '{version:1,type:"progress",step:$step,percent:$percent,message:$message}'
+    jq -cn --arg step "${X_INSTALL_STEP:-}" --argjson percent "$1" --arg message "$2" '{type:"progress",step:$step,percent:$percent,message:$message}'
 }
 
 x::install_error() {
-    jq -cn --arg code "$1" --arg message "$2" '{version:1,type:"error",code:$code,message:$message}'
+    jq -cn --arg code "$1" --arg message "$2" '{type:"error",code:$code,message:$message}'
 }
 
 # ERR trap handler: reports the failing install step when inside the
@@ -40,7 +40,7 @@ x::install_exec() {
     # execution mode is 'dryrun' ('physical' runs for real). Command
     # output must not pollute the JSON event stream, so it is
     # redirected to stderr.
-    jq -cn --args '$ARGS.positional | {version:1,type:"command",argv:.}' -- "$@"
+    jq -cn --args '$ARGS.positional | {type:"command",argv:.}' -- "$@"
     # An empty argument is always a scripting bug (device paths, flags and
     # literals are never empty): refuse before the tool fails obscurely —
     # in dryrun too, so the preview surfaces it instead of the real run
@@ -69,7 +69,7 @@ x::install_write_file() {
         x::install_exec tee "$path"
         return 0
     fi
-    jq -cn --arg path "$path" '{version:1,type:"command",argv:["tee",$path]}'
+    jq -cn --arg path "$path" '{type:"command",argv:["tee",$path]}'
     x::install_log "write: $path"
     printf '%s' "$content" > "$path"
 }
@@ -97,7 +97,6 @@ x::install_targets() {
     lsblk --json --list --bytes --paths --exclude 7,11 \
         --output NAME,SIZE,TYPE,PARTTYPE,MOUNTPOINTS,LABEL,PARTLABEL,MODEL,FSTYPE,PKNAME \
         | jq -c '{
-            version: 1,
             type: "targets",
             targets: [.blockdevices[]
                 | select(.type == "disk" or .type == "part")

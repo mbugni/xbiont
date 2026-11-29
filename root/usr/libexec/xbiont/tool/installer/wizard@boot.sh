@@ -9,7 +9,6 @@ mode=MBR
 [ ! -d /sys/firmware/efi ] || mode=UEFI
 jq -cn --arg default "$mode" \
     '{
-        version: 1,
         type: "boot",
         default: $default,
         options: [

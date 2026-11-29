@@ -42,6 +42,7 @@
 		<package name="gstreamer1-plugins-good"/>
 		<package name="gstreamer1-plugins-ugly-free"/>
 		<package name="gstreamer1-vaapi"/>
+		<package name="libcanberra-backend-pulse"/>
 		<package name="libjxl"/> <!-- Library files for JPEG-XL -->
 		<package name="pipewire-alsa"/>
 		<package name="pipewire-gstreamer"/>
@@ -60,6 +61,8 @@
 		<!-- System -->
 		<package name="flatpak"/>
 		<package name="fuse-overlayfs"/>
+		<package name="kmscon"/>
+		<package name="kmscon-freetype"/>
 		<package name="lm_sensors"/>
 		<package name="tuned-ppd"/>
 		<package name="udisks2"/>
@@ -94,6 +97,7 @@
 		<package name="pam-kwallet"/>
 		<package name="plasma-breeze"/>
 		<package name="plasma-desktop"/>
+		<package name="plasma-setup"/>
 		<package name="plasma-discover-flatpak"/>
 		<package name="plasma-discover-packagekit"/>
 		<package name="plasma-discover-notifier"/>

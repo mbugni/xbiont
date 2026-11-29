@@ -7,18 +7,19 @@
 
 x::install_progress $X_INSTALL_PERCENTAGE_MIN "Finalizing the installation..."
 
-# Configure plasma-setup to run once at first login and finalize the
-# system setup (Phase 3: personal settings)
-x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/etc/xbiont"
-x::install_exec touch "$X_INSTALL_TARGET_ROOT/etc/xbiont/plasma-setup-once"
+# Prepare plasma-setup for the installed first boot (Phase 3). The live
+# completion flag must not leak into the target; runtime system setup converges
+# the plasma-setup modules before starting it.
+x::install_exec rm -f "$X_INSTALL_TARGET_ROOT/etc/plasma-setup-done"
 
-# Keep the installation reachable for troubleshooting: run log and a
-# journal excerpt are copied into the target
+# Preserve installation troubleshooting artifacts in the target: the
+# installer command log and the journal of the live installation boot
 install_log_file="${X_ACTIONABLE_LOG_DIR:-/var/log/xbiont}/${X_ACTIONABLE_SERVICE:-run}-${X_ACTIONABLE_REQUEST:-installer}.log"
+journal_log_file="$X_INSTALL_TARGET_ROOT/var/log/xbiont/run-installer-journal@live.log"
 x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/var/log/xbiont"
 [ -f "$install_log_file" ] && \
     x::install_exec cp "$install_log_file" "$X_INSTALL_TARGET_ROOT/var/log/xbiont/"
-x::install_exec sh -c "journalctl -b --no-pager > '$X_INSTALL_TARGET_ROOT/var/log/xbiont/journal.log'"
+x::install_exec sh -c "journalctl -b --no-pager > '$journal_log_file'"
 
 # Restore SELinux contexts on the copied filesystem
 if command -v restorecon > /dev/null || [ "$X_INSTALL_EXECUTION" = dryrun ]; then
@@ -38,20 +39,29 @@ x::install_exec sync
 
 # Unmount everything under the target in reverse mount order; on failure
 # name the device that is still busy
-unmount_points=$(
-    if [ "$X_INSTALL_EXECUTION" = dryrun ]; then
-        printf '%s\n' tmp run sys/fs/selinux sys/firmware/efi/efivars sys proc dev/shm dev/pts dev boot/efi ""
-    else
-        findmnt -rn -o TARGET -R "$X_INSTALL_TARGET_ROOT" 2>/dev/null | sed "s|^$X_INSTALL_TARGET_ROOT/*||" | sort -r
-    fi
-)
-while read -r unmount_point; do
-    mount_path="$X_INSTALL_TARGET_ROOT${unmount_point:+/$unmount_point}"
+while read -r mount_path; do
     if ! x::install_exec umount -lv "$mount_path"; then
         stuck_device=$(findmnt -nro SOURCE -T "$mount_path" 2>/dev/null | head -n1 || true)
         x::install_error unmount_failed "Unable to unmount $mount_path (device: ${stuck_device:-unknown})"
         exit 1
     fi
-done <<< "$unmount_points"
+done < <(
+    if [ "$X_INSTALL_EXECUTION" = dryrun ]; then
+        printf '%s\n' \
+            "$X_INSTALL_TARGET_ROOT/tmp" \
+            "$X_INSTALL_TARGET_ROOT/run" \
+            "$X_INSTALL_TARGET_ROOT/sys/fs/selinux" \
+            "$X_INSTALL_TARGET_ROOT/sys/firmware/efi/efivars" \
+            "$X_INSTALL_TARGET_ROOT/sys" \
+            "$X_INSTALL_TARGET_ROOT/proc" \
+            "$X_INSTALL_TARGET_ROOT/dev/shm" \
+            "$X_INSTALL_TARGET_ROOT/dev/pts" \
+            "$X_INSTALL_TARGET_ROOT/dev" \
+            "$X_INSTALL_TARGET_ROOT/boot/efi" \
+            "$X_INSTALL_TARGET_ROOT"
+    else
+        findmnt -rn -o TARGET -R "$X_INSTALL_TARGET_ROOT" 2>/dev/null | sort -r
+    fi
+)
 
 x::install_progress $X_INSTALL_PERCENTAGE_MAX "Installation completed."

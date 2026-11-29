@@ -46,3 +46,7 @@ Like actionables, tools can source common `functions.sh` and `variables.sh` from
 
 Xbiont is implemented mostly as systemd units and `bash` scripts. It guarantees a consistent and portable behavior across different distributions.
 Scripts are small and readable, they use standard system commands provided by the initial lifecycle phase.
+
+Actionables should be homeostatic: each execution must converge the system toward the desired state instead of assuming a pristine or uninterrupted sequence. Completion markers are hints, not authoritative proof; actionables should verify effective state — such as existing users, files, services, or configuration — before deciding whether work is required. This makes repeated execution safe after interruptions, partial failures, image-copying operations, and lifecycle transitions.
+
+Logs are scoped to the invoking identity. Root executions write to `/var/log/<program>`; unprivileged executions write to `${XDG_STATE_HOME:-$HOME/.local/state}/<program>`. This supports locally and manually started commands while avoiding a shared writable system log namespace and collisions between user sessions.

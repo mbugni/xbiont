@@ -3,34 +3,28 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Massimiliano Bugni
 #
-# system-setup-autologin@live: ensure autologin for liveuser
+# system/setup/autologin@live: ensure autologin for liveuser
 
 function x::ensure_plasmalogin_autologin() {
 echo 'Ensure plasmalogin autologin'
-if [ -f /etc/plasmalogin.conf ]; then
-    sed -i 's/^#User=.*/User=liveuser/' /etc/plasmalogin.conf
-    sed -i "s/^#Session=.*/Session=plasma.desktop/" /etc/plasmalogin.conf
-else
-cat > /etc/plasmalogin.conf << PLASMALOGIN_EOF
+mkdir -p /etc/plasmalogin.conf.d
+cat > /etc/plasmalogin.conf.d/00-xbiont-liveuser.conf << PLASMALOGIN_EOF
 [Autologin]
 User=liveuser
 Session=plasma.desktop
+Relogin=true
 PLASMALOGIN_EOF
-fi
 }
 
 function x::ensure_sddm_autologin() {
 echo 'Ensure sddm autologin'
-if [ -f /etc/sddm.conf ]; then
-    sed -i 's/^#User=.*/User=liveuser/' /etc/sddm.conf
-    sed -i "s/^#Session=.*/Session=plasma.desktop/" /etc/sddm.conf
-else
-cat > /etc/sddm.conf << SDDM_EOF
+mkdir -p /etc/sddm.conf.d
+cat > /etc/sddm.conf.d/00-xbiont-liveuser.conf << SDDM_EOF
 [Autologin]
 User=liveuser
 Session=plasma.desktop
+Relogin=true
 SDDM_EOF
-fi
 }
 
 function x::ensure_tdm_autologin() {

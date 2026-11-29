@@ -21,6 +21,7 @@ UEFI|MBR)
     # grub2-mkconfig, which embed it into the BLS entry names
     x::install_exec rm -f "$X_INSTALL_TARGET_ROOT/etc/machine-id"
     x::install_exec chroot "$X_INSTALL_TARGET_ROOT" systemd-machine-id-setup
+    x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/var/lib/dbus"
     x::install_exec rm -f "$X_INSTALL_TARGET_ROOT/var/lib/dbus/machine-id"
     x::install_exec ln -s /etc/machine-id "$X_INSTALL_TARGET_ROOT/var/lib/dbus/machine-id"
     install_machine_id=$(cat "$X_INSTALL_TARGET_ROOT/etc/machine-id" 2>/dev/null || echo "UNKNOWN")
@@ -33,7 +34,7 @@ UEFI|MBR)
 GRUB_ENABLE_BLSCFG=true
 GRUB_DEFAULT=saved
 GRUB_DISABLE_SUBMENU=true
-GRUB_CMDLINE_LINUX=\"root=UUID=$X_INSTALL_ROOT_UUID ro $X_INSTALL_BOOT_OPTIONS\""
+GRUB_CMDLINE_LINUX=\"$X_INSTALL_BOOT_OPTIONS\""
     x::install_write_file "$X_INSTALL_TARGET_ROOT/etc/sysconfig/kernel" <<< "\
 UPDATEDEFAULT=yes
 DEFAULTKERNEL=kernel-core"

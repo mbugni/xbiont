@@ -363,7 +363,9 @@ class Installer(QtWidgets.QWizard):
 
 if __name__ == "__main__":
     app = QtWidgets.QApplication(sys.argv)
-    app.setApplicationName("Xbiont Installer")
+    app.setApplicationName("image-install")
+    app.setApplicationDisplayName("Xbiont Installer")
+    app.setDesktopFileName("image-install")
     wizard = Installer()
     wizard.show()
     sys.exit(app.exec())

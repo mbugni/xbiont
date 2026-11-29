@@ -16,13 +16,6 @@
 		<file name="iso-esp-excludes.yaml" target="image/exclude_files_efifatimage.yaml"/>
 		<!-- Graphical boot -->
 		<package name="plymouth-theme-spinner"/>
-		<!-- Anaconda installer -->
-		<!-- Explicit: F45 'anaconda' metapackage resolves to anaconda-webui on
-		     desktop spins; anaconda-gui is required for the GTK UI -->
-		<package name="anaconda"/>
-		<package name="anaconda-gui"/>
-		<package name="anaconda-install-env-deps"/>
-		<package name="anaconda-live"/>
 		<!-- Virtual machine guest agents -->
 		<package name="qemu-guest-agent"/>
 		<package name="spice-vdagent"/>

@@ -52,7 +52,7 @@ class Backend(QtCore.QObject):
             line, self.buffer = self.buffer.split(b"\n", 1)
             try:
                 event = json.loads(line)
-                if not isinstance(event, dict) or event.get("version") != 1 or event.get("type") not in ("targets", "boot", "plan", "progress", "command", "error", "completed"):
+                if not isinstance(event, dict) or event.get("type") not in ("targets", "boot", "plan", "progress", "command", "error", "completed"):
                     raise ValueError("Unsupported backend message")
                 required = {
                     "targets": {"targets": list},

@@ -6,7 +6,14 @@
 # image-install/action@run: run the image installer
 
 case "$X_DISTRO_ID" in
-"fedora"|"centos")
+"fedora")
+    if [ "${X_DISTRO_VERSION%%.*}" = "45" ]; then
+        X_INSTALL_EXECUTOR="xbiont"
+    else
+        X_INSTALL_EXECUTOR="anaconda"
+    fi
+    ;;
+"centos")
     X_INSTALL_EXECUTOR="anaconda"
     ;;
 "debian")
