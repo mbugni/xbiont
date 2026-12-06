@@ -24,7 +24,7 @@ case "$X_DESKTOP_CODENAME" in
         export X_DESKTOP_VERSION="$(plasmashell --version | cut -d' ' -f2 | cut -d'.' -f1)"
         ;;
     *)
-        x::log_warning "Unknown desktop environment: '$X_DESKTOP_CODENAME'"
+        x::log_warn "Unknown desktop environment: '$X_DESKTOP_CODENAME'"
         ;;
 esac
 
