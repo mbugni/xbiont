@@ -3,7 +3,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Massimiliano Bugni
 
-x::export_with_default 'X_INSTALL_EXECUTION' "dryrun"
+x::export_with_default 'X_INSTALL_EXECUTION' "physical"
+# The execution mode is selected when the installer starts and must not be
+# reassigned by requests, steps, or the graphical interface. The installer
+# performs real changes by default; dryrun is an explicit diagnostic mode
+readonly X_INSTALL_EXECUTION
 x::export_with_default 'X_INSTALL_TARGET_ROOT' "/mnt/target"
 x::export_with_default 'X_INSTALL_LIVE_IMAGE' "/dev/mapper/live-base"
 x::export_with_default 'X_INSTALL_LIVE_SOURCE' "/run/install-source"

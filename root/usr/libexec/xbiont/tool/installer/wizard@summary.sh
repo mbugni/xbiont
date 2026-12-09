@@ -16,9 +16,11 @@ UEFI|MBR|NONE) ;;
 esac
 warnings='[]'
 
-# The target device must not be in use: check the selected partition, or the
-# whole disk and its children for a disk selection. Mounts under our own
-# target root are leftovers of previous runs and are cleaned later on.
+# A physical target device must not be in use: check the selected partition,
+# or the whole disk and its children for a disk selection. Mounts under our
+# own target root are leftovers of previous runs and are cleaned later on.
+# Dry-run reports the condition as a warning and continues because it does
+# not mutate the target.
 install_target_disk=$(x::install_target_disk)
 if [ "$(x::install_target_type)" = "disk" ]; then
     busy_devices=$(lsblk -lnpo NAME "$install_target_disk" 2>/dev/null || true)
@@ -31,8 +33,11 @@ busy_mount=$(
     done | grep -v "^$X_INSTALL_TARGET_ROOT" | head -n1 || true
 )
 if [ -n "$busy_mount" ]; then
-    x::install_error target_busy "The selected device is in use (mounted at $busy_mount)"
-    exit 1
+    if [ "$X_INSTALL_EXECUTION" = "physical" ]; then
+        x::install_error target_busy "The selected device is in use (mounted at $busy_mount)"
+        exit 1
+    fi
+    warnings=$(jq -c --arg mount "$busy_mount" '. + [{field:"target",message:"The selected device is in use (mounted at \($mount)); a physical installation would stop here."}]' <<< "$warnings")
 fi
 
 # The target must not be the device the live system booted from
@@ -85,12 +90,16 @@ if [[ "$required_size" =~ ^[0-9]+$ ]]; then
         exit 1
     fi
 else
-    warnings=$(jq -cn '[{field:"target",message:"Live image size could not be measured; root capacity cannot be verified."}]')
+    warnings=$(jq -c '. + [{field:"target",message:"Live image size could not be measured; root capacity cannot be verified."}]' <<< "$warnings")
 fi
 
 # Boot-mode checks
 if [ "$X_INSTALL_BOOT_TYPE" = UEFI ]; then
     if [ ! -d /sys/firmware/efi ]; then
+        if [ "$X_INSTALL_EXECUTION" = "physical" ]; then
+            x::install_error uefi_runtime_unavailable "UEFI installation requires a live system booted in UEFI mode"
+            exit 1
+        fi
         warnings=$(jq -c '. + [{field:"boot_mode",message:"The system was not booted in UEFI mode; a UEFI bootloader may not be registered."}]' <<< "$warnings")
     fi
     if [ "$(jq -r .kind <<< "$target")" = part ]; then
@@ -121,21 +130,30 @@ elif [ "$X_INSTALL_BOOT_TYPE" = MBR ]; then
     fi
 fi
 
-if x::install_physical_allowed; then
-    install_physical=true
-else
-    install_physical=false
-fi
 if [ "$X_INSTALL_EXECUTION" = "physical" ]; then
     install_warning_prefix="This will"
 else
     install_warning_prefix="A real installation would"
 fi
-install_target_kind=$(x::install_target_type)
+install_target_kind=$(jq -r .kind <<< "$target")
+install_target_filesystem=$(jq -r '.filesystem // empty' <<< "$target")
+install_partition_table=$(jq -r '.partition_table // empty' <<< "$target")
 if [ "$install_target_kind" = "disk" ]; then
-    install_warning="$install_warning_prefix erase the selected disk."
+    if [ -n "$install_target_filesystem" ] || [ -n "$install_partition_table" ]; then
+        data_loss=true
+        install_warning="$install_warning_prefix erase the selected disk."
+    else
+        data_loss=false
+        install_warning="$install_warning_prefix partition the selected empty disk."
+    fi
 else
-    install_warning="$install_warning_prefix format the selected root partition."
+    if [ -n "$install_target_filesystem" ]; then
+        data_loss=true
+        install_warning="$install_warning_prefix format the selected root partition."
+    else
+        data_loss=false
+        install_warning="$install_warning_prefix format the selected empty partition."
+    fi
 fi
 jq -cn \
     --argjson target "$target" \
@@ -143,14 +161,14 @@ jq -cn \
     --arg fs "$X_INSTALL_FS_TYPE" \
     --argjson warnings "$warnings" \
     --arg execution "$X_INSTALL_EXECUTION" \
-    --argjson physical "$install_physical" \
+    --argjson data_loss "$data_loss" \
     --arg warning "$install_warning" \
     '{
         type: "plan",
         target: $target,
         boot_mode: $boot,
         execution: $execution,
-        physical: $physical,
+        data_loss: $data_loss,
         filesystem: $fs,
         layout: (if $target.kind == "disk"
             then (if $boot == "UEFI" then "Fresh GPT · 256 MiB ESP · remaining space for root"

@@ -15,15 +15,16 @@ x::install_progress $X_INSTALL_PERCENTAGE_MIN "Formatting $install_root_partitio
 if [ "$(x::install_target_type)" == "disk" ] && [ -n "$install_esp_partition" ]; then
     # ESP was just created: format it as FAT32
     x::install_exec wipefs -a -f "$install_esp_partition"
-    x::install_exec mkfs.vfat -F32 -n EFI "$install_esp_partition"
+    x::install_exec mkfs.vfat -F32 -n "$(x::install_esp_label)" "$install_esp_partition"
 fi
 
 # The root partition is always formatted, regardless of the selection type;
 # stale signatures are wiped first so they cannot confuse mkfs or mounts
 x::install_exec wipefs -a -f "$install_root_partition"
+install_root_label=$(x::install_root_label)
 case "$X_INSTALL_FS_TYPE" in
-ext4) x::install_exec mkfs.ext4 -F -L root "$install_root_partition" ;;
-xfs) x::install_exec mkfs.xfs -f -L root "$install_root_partition" ;;
+ext4) x::install_exec mkfs.ext4 -F -L "${install_root_label:0:16}" "$install_root_partition" ;;
+xfs) x::install_exec mkfs.xfs -f -L "${install_root_label:0:12}" "$install_root_partition" ;;
 esac
 x::install_exec udevadm settle
 

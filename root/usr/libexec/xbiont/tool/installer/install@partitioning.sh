@@ -43,11 +43,11 @@ if [ "$(x::install_target_type)" == "disk" ]; then
     x::install_exec sgdisk --zap-all "$install_target_disk"
     x::install_exec wipefs -a -f "$install_target_disk"
     if [ "$X_INSTALL_BOOT_TYPE" = "UEFI" ]; then
-        x::install_exec sgdisk -n1:1MiB:+256MiB -t1:EF00 -c1:ESP "$install_target_disk"
+        x::install_exec sgdisk -n1:1MiB:+256MiB -t1:EF00 -c1:"$(x::install_esp_label)" "$install_target_disk"
     elif [ "$X_INSTALL_BOOT_TYPE" = "MBR" ]; then
-        x::install_exec sgdisk -n1:1MiB:+2MiB -t1:EF02 -c1:"BIOS boot" "$install_target_disk"
+        x::install_exec sgdisk -n1:1MiB:+2MiB -t1:EF02 -c1:"BOOT_BIOS" "$install_target_disk"
     fi
-    x::install_exec sgdisk -n2:0:0 -t2:8300 -c2:root "$install_target_disk"
+    x::install_exec sgdisk -n2:0:0 -t2:8300 -c2:"$(x::install_root_label)" "$install_target_disk"
 else
     # Existing partition selected: reuse the ESP already present on the disk
     x::install_progress $(( (X_INSTALL_PERCENTAGE_MIN + X_INSTALL_PERCENTAGE_MAX) / 2 )) \

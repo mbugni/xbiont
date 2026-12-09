@@ -1,7 +1,6 @@
 x::export_with_value 'X_DISTRO_ID' 'fedora'
 x::export_with_value 'X_DISTRO_VERSION' '45'
 x::export_with_value 'X_DISTRO_NAME' 'Fedora'
-x::export_with_value 'X_DISTRO_CODE' 'fc45'
 x::export_with_value 'X_DISTRO_CODENAME' 'fedora45'
 x::export_with_value 'X_DESKTOP_CODENAME' 'plasma'
 x::export_with_value 'X_DESKTOP_VERSION' '6'

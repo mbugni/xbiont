@@ -6,14 +6,10 @@
 # tool/installer/wizard@boot: run the installer boot configuration
 
 mode=MBR
-[ ! -d /sys/firmware/efi ] || mode=UEFI
-jq -cn --arg default "$mode" \
-    '{
-        type: "boot",
-        default: $default,
-        options: [
-            {id: "UEFI", label: "UEFI — GRUB2 (recommended for modern systems)"},
-            {id: "MBR",  label: "Legacy MBR"},
-            {id: "NONE", label: "No bootloader — managed externally"}
-        ]
-    }'
+label='Legacy BIOS (MBR)'
+if [ -d /sys/firmware/efi ]; then
+    mode=UEFI
+    label=UEFI
+fi
+jq -cn --arg default "$mode" --arg label "$label" \
+    '{type:"boot",default:$default,options:[{id:$default,label:$label},{id:"NONE",label:"No bootloader — managed externally"}]}'

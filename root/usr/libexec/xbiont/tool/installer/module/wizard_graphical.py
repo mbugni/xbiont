@@ -42,9 +42,20 @@ class ReviewTextDelegate(QtWidgets.QStyledItemDelegate):
 class Installer(QtWidgets.QWizard):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Xbiont Installer")
+        self.setWindowTitle("System Installer")
         self.resize(700, 500)
         self.setOption(QtWidgets.QWizard.WizardOption.NoBackButtonOnLastPage)
+        # Cancel is only offered before the commit page: from the
+        # installation page on, the only exit is Finish
+        self.setOption(QtWidgets.QWizard.WizardOption.NoCancelButtonOnLastPage)
+        self.setButtonLayout([
+            QtWidgets.QWizard.WizardButton.BackButton,
+            QtWidgets.QWizard.WizardButton.Stretch,
+            QtWidgets.QWizard.WizardButton.NextButton,
+            QtWidgets.QWizard.WizardButton.CommitButton,
+            QtWidgets.QWizard.WizardButton.FinishButton,
+            QtWidgets.QWizard.WizardButton.CancelButton,
+        ])
         self.running = False
         self.scan_process = None
         self.process = None
@@ -64,14 +75,28 @@ class Installer(QtWidgets.QWizard):
         refresh.clicked.connect(self.scan)
         layout.addWidget(refresh)
 
-        _, layout = self.create_page("Boot configuration", "Choose how the installed system would start.")
+        _, layout = self.create_page("Boot configuration", "Choose how the installed system starts.")
+        self.boot_mode = QtWidgets.QButtonGroup(self)
         self.boot = QtWidgets.QButtonGroup(self)
-        boot_group = QtWidgets.QGroupBox("Bootloader type")
+        boot_group = QtWidgets.QGroupBox("Bootloader")
         boot_layout = QtWidgets.QVBoxLayout(boot_group)
-        boot_layout.setSpacing(16)
+        boot_layout.setSpacing(12)
         self.boot_layout = boot_layout
+        self.boot_manual = QtWidgets.QRadioButton("Configure boot mode manually")
+        self.boot_manual.setEnabled(False)
+        self.boot_manual.toggled.connect(self.manual_boot_toggled)
+        self.boot_mode.addButton(self.boot_manual)
+        boot_layout.addWidget(self.boot_manual)
+        self.boot_advanced = QtWidgets.QWidget()
+        self.boot_advanced_layout = QtWidgets.QVBoxLayout(self.boot_advanced)
+        self.boot_advanced_layout.setContentsMargins(24, 0, 0, 0)
+        self.boot_advanced_layout.setSpacing(12)
+        self.boot_advanced.setVisible(False)
+        boot_layout.addWidget(self.boot_advanced)
         boot_page = self.page(1)
-        boot_page.isComplete = lambda: self.boot.checkedButton() is not None
+        boot_page.isComplete = self.boot_page_complete
+        self.boot_mode.buttonToggled.connect(lambda *_: boot_page.completeChanged.emit())
+        self.boot_mode.buttonToggled.connect(lambda *_: self.invalidate_plan())
         self.boot.buttonToggled.connect(lambda *_: boot_page.completeChanged.emit())
         self.boot.buttonToggled.connect(lambda *_: self.invalidate_plan())
         layout.addWidget(boot_group)
@@ -95,13 +120,12 @@ class Installer(QtWidgets.QWizard):
         self.review_list.horizontalHeader().sectionResized.connect(self.relayout_review_rows)
         self.review_list.setItemDelegateForColumn(1, ReviewTextDelegate(self.review_list))
         layout.addWidget(self.review_list)
-        self.physical_option = QtWidgets.QCheckBox("Perform the installation — erases the target device")
-        self.physical_option.setVisible(False)
-        self.physical_option.toggled.connect(self.execution_changed)
-        layout.addWidget(self.physical_option)
         layout.addStretch()
         self.review_page.setCommitPage(True)
         self.setButtonText(QtWidgets.QWizard.WizardButton.CommitButton, "Start installation")
+        self.button(QtWidgets.QWizard.WizardButton.FinishButton).setIcon(
+            self.style().standardIcon(QtWidgets.QStyle.StandardPixmap.SP_DialogApplyButton)
+        )
 
         self.progress_page, layout = self.create_page("Installation", "Administrator authorization is required to continue.")
         self.status = QtWidgets.QLabel("Ready")
@@ -160,22 +184,45 @@ class Installer(QtWidgets.QWizard):
         try:
             for device in event["targets"]:
                 size = f"{int(device['size_bytes']) / (1024 ** 3):.1f} GiB"
-                item = QtWidgets.QTreeWidgetItem([device["path"], size, device.get("filesystem") or device["kind"], device["description"]])
+                kind = device["kind"]
+                symbol = {"disk": "🖴", "part": "◰"}.get(kind, "•")
+                kind_label = {"disk": "Disk", "part": "Partition"}.get(kind, kind)
+                filesystem = device.get("filesystem")
+                type_label = "disk" if kind == "disk" else (filesystem or "") if kind == "part" else ""
+                item = QtWidgets.QTreeWidgetItem([f"{symbol} {device['path']}", size, type_label, device["description"]])
+                item.setData(0, QtCore.Qt.ItemDataRole.UserRole, device["path"])
+                item.setToolTip(0, f"{kind_label} target: {device['path']}")
                 self.targets.addTopLevelItem(item)
             self.targets.resizeColumnToContents(0)
-            self.scan_status.setText("Select a disk or an unmounted partition." if self.targets.topLevelItemCount() else "No eligible devices found.")
+            self.scan_status.setText("Select a disk (🖴) or an unmounted partition (◰)." if self.targets.topLevelItemCount() else "No eligible devices found.")
         except (ValueError, KeyError, TypeError) as error:
             self.scan_status.setText(f"Unable to read device information: {error}")
+
+    def manual_boot_toggled(self, expanded):
+        self.boot_advanced.setVisible(expanded)
+
+    def boot_page_complete(self):
+        if not hasattr(self, "boot_automatic"):
+            return False
+        return self.boot_automatic.isChecked() or (
+            self.boot_manual.isChecked() and self.boot.checkedButton() is not None
+        )
 
     def boot_options(self, event):
         if event["type"] != "boot":
             return
+        firmware = "UEFI" if event["default"] == "UEFI" else "legacy BIOS"
+        self.boot_manual.setEnabled(True)
+        self.boot_automatic = QtWidgets.QRadioButton(f"Automatic — match this system's firmware ({firmware})")
+        self.boot_automatic.setProperty("boot_mode", event["default"])
+        self.boot_mode.addButton(self.boot_automatic)
+        self.boot_layout.insertWidget(0, self.boot_automatic)
+        self.boot_automatic.setChecked(True)
         for option in event["options"]:
             button = QtWidgets.QRadioButton(option["label"])
             button.setProperty("boot_mode", option["id"])
             self.boot.addButton(button)
-            self.boot_layout.addWidget(button)
-            button.setChecked(option["id"] == event["default"])
+            self.boot_advanced_layout.addWidget(button)
 
     def invalidate_plan(self):
         # The summary request is asynchronous; a generation counter drops
@@ -186,14 +233,10 @@ class Installer(QtWidgets.QWizard):
             self.review_page.completeChanged.emit()
 
     def selections(self):
-        return {"target": self.targets.selectedItems()[0].text(0), "boot_mode": self.boot.checkedButton().property("boot_mode"), "execution": "physical" if self.physical_option.isChecked() else "dryrun"}
-
-    def execution_changed(self, _checked):
-        # The plan (warning text, capability) depends on the execution
-        # mode: refresh it when the user toggles the option
-        self.invalidate_plan()
-        if self.currentPage() is self.review_page:
-            self.request_plan()
+        target_item = self.targets.selectedItems()[0]
+        target = target_item.data(0, QtCore.Qt.ItemDataRole.UserRole) or target_item.text(0)
+        boot = self.boot_automatic if self.boot_automatic.isChecked() else self.boot.checkedButton()
+        return {"target": target, "boot_mode": boot.property("boot_mode")}
 
     def request_plan(self):
         self.invalidate_plan()
@@ -238,14 +281,8 @@ class Installer(QtWidgets.QWizard):
         if event["type"] != "plan":
             return
         self.plan = event
-        target = event["target"]
-        # The physical option is offered only when the backend reports
-        # it is supported on this system; it defaults to unchecked
-        physical = event.get("physical") is True
-        self.physical_option.setVisible(physical)
-        if not physical and self.physical_option.isChecked():
-            self.physical_option.setChecked(False)
-        self.fill_review_list(event, physical)
+        physical_execution = event.get("execution") == "physical"
+        self.fill_review_list(event, physical_execution)
         self.review_warning.setText("")
         self.review_page.completeChanged.emit()
 
@@ -287,9 +324,9 @@ class Installer(QtWidgets.QWizard):
     def clear_review_list(self):
         self.review_list.setRowCount(0)
 
-    def fill_review_list(self, event, physical):
+    def fill_review_list(self, event, physical_execution):
         self.clear_review_list()
-        self.review_row(REVIEW_WARNING, event["warning"])
+        self.review_row(REVIEW_WARNING if event.get("data_loss", True) else REVIEW_INFO, event["warning"])
         # Warnings are merged into the row of the field they refer to
         warnings_by_field = {}
         for warning in event["warnings"]:
@@ -311,7 +348,7 @@ class Installer(QtWidgets.QWizard):
         self.review_row(REVIEW_CHECK, f"Boot mode: {event['boot_mode']}", field_warning("boot_mode"))
         for field, messages in warnings_by_field.items():
             self.review_row(REVIEW_WARNING, f"{field}: {'; '.join(messages)}")
-        if physical:
+        if physical_execution:
             notice = "Administrator authorization is required to continue."
         else:
             notice = "Dry-run preview only. No installation changes will be made, but administrator authorization is required to continue."
@@ -320,13 +357,12 @@ class Installer(QtWidgets.QWizard):
     def start_preview(self):
         self.running = True
         self.progress_page.completeChanged.emit()
-        self.button(QtWidgets.QWizard.WizardButton.CancelButton).setEnabled(False)
         self.completed = False
-        self.execution = self.plan.get("execution", "dryrun")
+        self.execution = self.plan["execution"]
         physical = self.execution == "physical"
         subtitle = "The installation will modify the selected device." if physical else "Commands are recorded, not executed."
-        self.progress_page.setSubTitle(subtitle + " Administrator authorization is required to continue.")
-        self.process = Backend(self, "install", {"target": self.plan["target"]["path"], "boot_mode": self.plan["boot_mode"], "execution": self.execution})
+        self.progress_page.setSubTitle(subtitle)
+        self.process = Backend(self, "install", {"target": self.plan["target"]["path"], "boot_mode": self.plan["boot_mode"]})
         self.process.message.connect(self.read_progress)
         self.process.diagnostic.connect(self.log_text)
         self.process.finished.connect(self.finished_preview)
@@ -347,14 +383,13 @@ class Installer(QtWidgets.QWizard):
         # A clean process exit is not enough: success also requires the
         # backend's explicit 'completed' event
         success = success and self.completed
-        if getattr(self, "execution", "dryrun") == "physical":
+        if getattr(self, "execution", "physical") == "physical":
             self.status.setText("Installation completed." if success else "Installation failed. Review the command log for details.")
         else:
             self.status.setText("Dry run completed. No installation changes were made." if success else "Preview failed. Review the command log for details.")
         if success:
             self.progress.setValue(100)
         self.progress_page.completeChanged.emit()
-        self.button(QtWidgets.QWizard.WizardButton.CancelButton).setEnabled(True)
 
     def reject(self):
         if not self.running:
@@ -362,10 +397,13 @@ class Installer(QtWidgets.QWizard):
 
 
 if __name__ == "__main__":
+    QtGui.QGuiApplication.setApplicationName("image-install")
+    QtGui.QGuiApplication.setApplicationDisplayName("System Installer")
+    desktop_file = "image-install.desktop"
+    applications_locations = QtCore.QStandardPaths.standardLocations(QtCore.QStandardPaths.StandardLocation.ApplicationsLocation)
+    if any((Path(location) / desktop_file).exists() for location in applications_locations):
+        QtGui.QGuiApplication.setDesktopFileName("image-install")
     app = QtWidgets.QApplication(sys.argv)
-    app.setApplicationName("image-install")
-    app.setApplicationDisplayName("Xbiont Installer")
-    app.setDesktopFileName("image-install")
     wizard = Installer()
     wizard.show()
     sys.exit(app.exec())

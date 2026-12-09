@@ -87,6 +87,8 @@ The default log mode is `file`. Root executions write to `/var/log/xbiont/<servi
 
 Normal progress and warnings must be compact single-line messages. Avoid repeated success noise, environment dumps, secrets, binary payloads, and long multi-line output. `x::log_error` emits the full environment and stack, so reserve it for unexpected fatal defects; use concise validation or protocol errors for expected failures.
 
+There are no verbosity levels: the default log must already explain what the system did. Safety-relevant decisions therefore log their outcome as one fact line — a resolved device chain, an excluded disk, a skipped relabel, a kept package with the reason — and anomalous mid-chain bails (a real device whose chain cannot be walked) log a warning with the step that failed. Purely inapplicable preconditions (absent package, wrong lifecycle) stay silent. The contract: a post-mortem reading of the log alone should show what each detection or guard decided, without running anything again.
+
 ## Implementation
 
 Xbiont is implemented mostly as systemd units and Bash scripts. This structure is intended to provide consistent and portable behavior across different distributions. Scripts are small and readable, and use standard portable system commands provided by the initial lifecycle phase. Ease of use and system robustness take precedence over clever or abstract implementations.

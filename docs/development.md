@@ -53,7 +53,7 @@ The installer regression suite is currently a local, git-ignored test tree. When
 python3 -m unittest -v test.tool.installer.test_installer
 ```
 
-The tests use an isolated temporary tree, command stubs, and dry-run execution. The full suite can take over a minute because dry-run commands intentionally sleep; do not use a short timeout. PyQt-dependent tests are skipped automatically when Qt/PyQt is unavailable.
+The tests use an isolated temporary tree, command stubs, and explicitly selected dry-run execution. The full suite can take over a minute because dry-run commands intentionally sleep; do not use a short timeout. PyQt-dependent tests are skipped automatically when Qt/PyQt is unavailable.
 
 ## Template generation smoke test
 

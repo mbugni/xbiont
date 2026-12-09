@@ -65,7 +65,7 @@ Kiwi NG `config.sh` invokes `xbiont image setup` inside the image root. Image se
 
 Fedora and CentOS disable weak dependencies in the installed image configuration; Debian 13 also disables APT recommendations. Therefore any functionally required package must be explicit in Kiwi XML even if the distribution normally installs it through a weak dependency.
 
-Generated images must not contain machine-specific identity or entropy. `/etc/machine-id` is emptied and `/var/lib/systemd/random-seed` is removed during image setup; runtime recreation is expected.
+Generated images must not contain machine-specific identity or entropy. `/etc/machine-id` is emptied and `/var/lib/systemd/random-seed` is removed during image setup; runtime recreation is expected. On SELinux distributions, image setup also relabels `/etc`: files written after package installation — such as `/etc/selinux/config` — would otherwise reach the image without a context and cause AVC denials at first boot.
 
 ## Use the image (spreading the digital life)
 
@@ -91,7 +91,7 @@ The regional choices belong to the live system and are inputs for installation; 
 
 ### Phase 2 — disk installation
 
-The live session provides an installer launcher. Fedora 45 currently uses the Xbiont installer; Fedora 43/44 and CentOS 10 use Anaconda, while Debian uses Calamares. The Xbiont installer validates request data before requesting elevation, revalidates the target and boot selections before mutation, previews destructive operations in dry-run mode, copies the live image, writes storage configuration, propagates regional settings, installs or regenerates bootloader artifacts, and removes live-only completion state from the target.
+The live session provides an installer launcher. Fedora 45 currently uses the Xbiont installer; Fedora 43/44 and CentOS 10 use Anaconda, while Debian uses Calamares. The Xbiont installer validates request data before requesting elevation, revalidates the target and boot selections before mutation, presents the destructive operation plan before execution, copies the live image, writes storage configuration, propagates regional settings, installs or regenerates bootloader artifacts, and removes live-only completion state from the target.
 
 The native installer's protocol, step ordering, and storage invariants are documented in the [installer documentation](./installer.md).
 
@@ -103,7 +103,7 @@ The convergence process can move inactive upstream module directories out of `/u
 
 ### zram setup
 
-`xbiont-zram-setup.service` runs `xbiont zram setup` when started and `xbiont zram reset` when stopped. Sizing depends on memory, CPU count, and whether the system is live. Manual re-run while the zram device is active is not fully idempotent; the gap is documented in the [development documentation](./development.md#known-legacy-gaps).
+`xbiont-zram-setup.service` runs `xbiont zram setup` when started and `xbiont zram reset` when stopped. Sizing depends on memory, CPU count, and whether the system is live. Because the device may still be settling right after `modprobe`, configuration is verified stepwise — udev settle, configured-state check, then swap activation — with bounded retries; activation is claimed only when the swap is actually on, and a persistent failure exits nonzero instead of logging a false success. Reset applies the same discipline: the stop-time `swapoff`/`zramctl --reset` sequence tolerates the transient EBUSY window of post-swapoff udev reprobing with bounded retries, and reports deactivation only when the device is out of the swap table and back in its initial state. Manual re-run while the zram device is active is not fully idempotent; the gap is documented in the [development documentation](./development.md#known-legacy-gaps).
 
 ### Maintenance and cleanup
 

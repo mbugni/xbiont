@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (c) 2026 Massimiliano Bugni
 #
-# image-prepare/action@run: create image files for building
+# image/template/action@run: create image files for building
 
 if [ ! -d "${X_TEMPLATE_CONFIG_DIR}/distro/${X_DISTRO_ID}/${X_DISTRO_VERSION}" ]; then
     x::log_error "Fatal: distro '${X_DISTRO_ID} ${X_DISTRO_VERSION}' not supported"
@@ -12,7 +12,7 @@ fi
 
 source "${X_TEMPLATE_CONFIG_DIR}/distro/${X_DISTRO_ID}/${X_DISTRO_VERSION}/variables.sh"
 
-x::export_with_default 'X_IMAGE_NAME' "xbiont-${X_DISTRO_CODE}"
+x::export_with_default 'X_IMAGE_NAME' "xbiont-$(x::distro_code)"
 
 mkdir -p "$X_TEMPLATE_TARGET_DIR"
 

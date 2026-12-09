@@ -12,8 +12,7 @@ partition|boot|summary|install) step=$X_INSTALL_REQUEST ;;
 *) x::install_error invalid_request "Unknown wizard request"; exit 1 ;;
 esac
 request=$(cat)
-jq -e 'type == "object" and ((keys - ["target","boot_mode","execution"]) | length == 0) and all(.[]; type == "string")' <<< "$request" >/dev/null
-export X_INSTALL_EXECUTION=$(jq -r '.execution // "dryrun"' <<< "$request")
+jq -e 'type == "object" and ((keys - ["target","boot_mode"]) | length == 0) and all(.[]; type == "string")' <<< "$request" >/dev/null
 case "$X_INSTALL_EXECUTION" in
 dryrun) ;;
 physical)
@@ -55,7 +54,8 @@ fi
 if [ "$needs_elevation" = 1 ] && [ "${X_INSTALL_ELEVATED:-}" != "1" ] && [ "$(id -u)" -ne 0 ]; then
     x::install_log "Requesting authorization..."
     pkexec "$X_PULSE_DIR/xbiont" run installer \
-        X_ACTIONABLE_LOG_MODE=split X_INSTALL_REQUEST="$step" X_INSTALL_ELEVATED=1 <<< "$request" \
+        X_ACTIONABLE_LOG_MODE=split X_INSTALL_REQUEST="$step" X_INSTALL_ELEVATED=1 \
+        X_INSTALL_EXECUTION="$X_INSTALL_EXECUTION" <<< "$request" \
         || elevation_status=$?
     case "${elevation_status:-0}" in
     0) exit 0 ;;

@@ -57,7 +57,7 @@ class Backend(QtCore.QObject):
                 required = {
                     "targets": {"targets": list},
                     "boot": {"options": list, "default": str},
-                    "plan": {"target": dict, "boot_mode": str, "execution": str, "physical": bool, "layout": str, "warning": str, "warnings": list},
+                    "plan": {"target": dict, "boot_mode": str, "execution": str, "data_loss": bool, "layout": str, "warning": str, "warnings": list},
                     "progress": {"percent": int, "message": str},
                     "command": {"argv": list},
                     "error": {"code": str, "message": str},

@@ -71,6 +71,7 @@ These variables configure the symbiont at runtime. They are automatically detect
 | `X_MACHINE_MANUFACTURER` | lowercase vendor string | DMI `sys_vendor`                   |
 | `X_DISTRO_ID`            | distribution ID         | `ID` in `/etc/os-release`          |
 | `X_DISTRO_VERSION`       | distribution version    | `VERSION_ID` in `/etc/os-release`  |
+| `X_DISTRO_CODE`          | short distribution code (`fc45`, `deb13`, `c10s`) | `x::distro_code` from ID + major version; a preset wins |
 
 Session setup additionally derives the desktop family and major version from the session environment (`XDG_CURRENT_DESKTOP` or `XDG_SESSION_DESKTOP`) before selecting desktop-specific scripts.
 

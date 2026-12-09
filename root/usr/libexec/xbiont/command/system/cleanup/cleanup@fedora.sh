@@ -31,7 +31,8 @@ function x::plasma_setup_process_active() {
 function x::cleanup_plasma_setup() {
     [ "$X_SYSTEM_LIFECYCLE" = 'installed' ] || return 0
     x::is_package_installed 'plasma-setup' || return 0
-    [ -f /etc/plasma-setup-done ] || return 0
+    [ -f /etc/plasma-setup-done ] \
+        || { x::log_info 'plasma-setup has not completed; keeping it for now'; return 0; }
 
     if ! x::system_has_regular_user; then
         x::log_warn 'plasma-setup completed without a regular user; keeping it for setup recovery'

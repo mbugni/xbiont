@@ -43,7 +43,9 @@ rsync_excludes=(
     # (see privilege-escalation-analysis.md)
     --exclude='/etc/polkit-1/rules.d/xbiont.rules' --exclude='/etc/sudoers.d/*xbiont*'
 )
-rsync_args=(-pogAXtlHrDx --stats --info=flist2,name,progress2 --no-inc-recursive)
+# Only progress2 reaches stdout: per-file listing levels would just add
+# hundreds of thousands of lines to parse and discard.
+rsync_args=(-pogAXtlHrDx --stats --info=progress2 --no-inc-recursive)
 
 if [ "$X_INSTALL_EXECUTION" = dryrun ]; then
     x::install_exec rsync "${rsync_args[@]}" "${rsync_excludes[@]}" \
@@ -54,8 +56,10 @@ else
     rsync "${rsync_args[@]}" "${rsync_excludes[@]}" \
         "$X_INSTALL_LIVE_SOURCE/" "$X_INSTALL_TARGET_ROOT/" 2>"$rsync_log" \
         | tr '\r' '\n' | while read -r line; do
-            percent=$(sed -n 's/.*[[:space:]]\([0-9]\{1,3\}\)%.*/\1/p' <<< "$line")
-            [ -n "$percent" ] || continue
+            # in-shell regex match: a forked sed per line is measurable
+            # overhead over hundreds of thousands of progress updates
+            [[ $line =~ [[:space:]]([0-9]{1,3})% ]] || continue
+            percent=${BASH_REMATCH[1]}
             scaled=$(( X_INSTALL_PERCENTAGE_MIN + percent * (X_INSTALL_PERCENTAGE_MAX - X_INSTALL_PERCENTAGE_MIN) * 80 / 100 / 100 ))
             # progress2 repeats the percentage on every file chunk;
             # emit an event only when it actually changes
@@ -77,11 +81,12 @@ else
     rm -f "$rsync_log"
 fi
 
-# KIWI fixup: re-copy the excluded paths without xattrs/ACLs
+# KIWI fixup: re-copy the excluded paths without xattrs/ACLs; -l keeps
+# symlinks (e.g. /etc/sysconfig/selinux) that a plain -rx would drop
 for fixup_dir in boot/grub2 etc/sysconfig usr/lib/grub; do
     # In dryrun the source is not mounted: record the command anyway
     [ "$X_INSTALL_EXECUTION" = dryrun ] || [ -d "$X_INSTALL_LIVE_SOURCE/$fixup_dir" ] || continue
-    x::install_exec rsync -rx "$X_INSTALL_LIVE_SOURCE/$fixup_dir/" "$X_INSTALL_TARGET_ROOT/$fixup_dir/"
+    x::install_exec rsync -rxl "$X_INSTALL_LIVE_SOURCE/$fixup_dir/" "$X_INSTALL_TARGET_ROOT/$fixup_dir/"
 done
 
 # ESP contents in a separate pass: FAT has no owners, xattrs or links

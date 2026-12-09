@@ -55,3 +55,13 @@ if [ "$(systemctl get-default)" = 'graphical.target' ]; then
 	x::log_info 'Enable graphical system setup'
 	systemctl --global enable xbiont-session-setup.service
 fi
+
+# Files written by the image build after package installation — such as
+# /etc/selinux/config — carry no SELinux context and cause AVC denials at
+# first boot; restore the file_contexts labels where they are missing
+if [ -x /sbin/restorecon ]; then
+	echo 'Restore SELinux contexts under /etc'
+	restorecon -R /etc
+else
+	echo 'Skipping SELinux relabel: restorecon not available in the image'
+fi

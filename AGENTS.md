@@ -75,9 +75,10 @@ Log locations and mode details are in `docs/how-it-works.md` and `docs/environme
 
 Read `docs/installer.md` before changing the installer. Critical constraints:
 
-- `dryrun` is the default and must not mutate the system;
+- `X_INSTALL_EXECUTION` is the only execution-mode input; `physical` is the default, while `dryrun` must be explicitly selected and remain unchanged through completion;
+- backend requests and the graphical interface must not override the execution mode;
 - `physical` is currently allowed only on Fedora 45;
-- validate request shape and execution mode before pkexec elevation;
+- validate request shape and the fixed execution mode before pkexec elevation;
 - revalidate target and boot selections before mutation;
 - route mutations through `x::install_exec` or `x::install_write_file`;
 - empty command arguments are internal errors;

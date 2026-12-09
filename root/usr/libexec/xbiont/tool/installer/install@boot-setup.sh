@@ -60,22 +60,29 @@ set prefix=(\$dev)/boot/grub2
 export \$prefix
 configfile \$prefix/grub.cfg"
 
-        # Register the bootloader: drop stale NVRAM entries with the same
-        # label first, then create a new one on the real ESP partition
+        # Register the bootloader: drop stale NVRAM entries that point at
+        # this ESP's loader — two entries with the same loader path are
+        # equivalent whatever their label — then create a new one. The
+        # partition UUID filter keeps entries living on other disks' ESPs.
         esp_partnum=$(x::install_partition_number "$install_esp_partition")
         esp_disk=$(lsblk -dnpo PKNAME "$install_esp_partition" 2>/dev/null | head -n1 || true)
         [ -n "$esp_disk" ] || esp_disk="$install_target_disk"
+        esp_loader_path="\\EFI\\$X_DISTRO_ID\\shimx64.efi"
+        esp_partuuid=$(lsblk -dnpo PARTUUID "$install_esp_partition" 2>/dev/null | head -n1 || true)
         if [ "$X_INSTALL_EXECUTION" = dryrun ]; then
             x::install_exec efibootmgr -b 0000 -B
-            x::install_log "dryrun: remove any existing '$X_DISTRO_ID' boot entries"
+            x::install_log "dryrun: remove existing '$esp_loader_path' boot entries"
         else
             while read -r bootnum; do
                 x::install_exec efibootmgr -b "$bootnum" -B
-            done < <(efibootmgr 2>/dev/null | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\* *$X_DISTRO_ID.*/\1/p")
+            done < <(efibootmgr 2>/dev/null \
+                | grep -F "$esp_loader_path" \
+                | { [ -n "$esp_partuuid" ] && grep -F "$esp_partuuid" || cat; } \
+                | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*.*/\1/p')
         fi
         x::install_exec efibootmgr -c -w -L "$X_DISTRO_ID" \
             -d "$esp_disk" -p "$esp_partnum" \
-            -l "\\EFI\\$X_DISTRO_ID\\shimx64.efi"
+            -l "$esp_loader_path"
     else
         # grub2-install embeds core.img into the BIOS boot partition
         # (EF02) created by the partitioning step; run inside the target

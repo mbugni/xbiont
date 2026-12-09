@@ -66,6 +66,23 @@ function x::system_has_regular_user() {
     '
 }
 
+# Short distribution code used in image names and labels (e.g. fc45,
+# deb13, c10s). An explicitly preset X_DISTRO_CODE — like the
+# image-template distro configuration — always wins; otherwise the code
+# is derived from the os-release ID and major version.
+function x::distro_code() {
+    if [ -n "${X_DISTRO_CODE}" ]; then
+        echo "$X_DISTRO_CODE"
+        return
+    fi
+    case "${X_DISTRO_ID}-${X_DISTRO_VERSION%%.*}" in
+    fedora-*) echo "fc${X_DISTRO_VERSION%%.*}" ;;
+    debian-*) echo "deb${X_DISTRO_VERSION%%.*}" ;;
+    centos-*) echo "c${X_DISTRO_VERSION%%.*}s" ;;
+    *) echo "${X_DISTRO_ID:-linux}${X_DISTRO_VERSION:+_${X_DISTRO_VERSION%%.*}}" ;;
+    esac
+}
+
 function x::execute_activations() {
     for script in "$@"; do
         local script_path="${X_ACTIONABLE_DIR}/${script}"
