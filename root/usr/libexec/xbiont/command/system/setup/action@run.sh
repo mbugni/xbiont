@@ -9,5 +9,4 @@ x::execute_activations \
     "machine@${X_MACHINE_MANUFACTURER}.sh" \
     "user@${X_SYSTEM_LIFECYCLE}.sh" \
     "autologin@${X_SYSTEM_LIFECYCLE}.sh" \
-    "seat@${X_SYSTEM_LIFECYCLE}.sh" \
-    "plasma-setup@${X_SYSTEM_LIFECYCLE}.sh"
+    "seat@${X_SYSTEM_LIFECYCLE}.sh"

@@ -104,6 +104,5 @@ Do not duplicate large tables or procedures. Update the canonical document ident
 
 These behaviors are known cleanup targets, not examples to copy:
 
-- plasma-setup package cleanup does not yet restore moved upstream module directories before RPM removal, producing harmless but noisy package-removal warnings;
 - cleanup does not yet track image-owned package provenance, so a later deliberate user reinstall of a removable package can be interpreted as installation residue; ownership should be explicit before expanding cleanup scope;
 - zram setup is not fully idempotent when manually rerun while the zram device is active.

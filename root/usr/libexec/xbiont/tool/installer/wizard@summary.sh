@@ -159,6 +159,7 @@ jq -cn \
     --argjson target "$target" \
     --arg boot "$X_INSTALL_BOOT_TYPE" \
     --arg fs "$X_INSTALL_FS_TYPE" \
+    --arg account "$X_INSTALL_USER_NAME" \
     --argjson warnings "$warnings" \
     --arg execution "$X_INSTALL_EXECUTION" \
     --argjson data_loss "$data_loss" \
@@ -167,6 +168,7 @@ jq -cn \
         type: "plan",
         target: $target,
         boot_mode: $boot,
+        account: $account,
         execution: $execution,
         data_loss: $data_loss,
         filesystem: $fs,

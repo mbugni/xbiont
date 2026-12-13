@@ -72,4 +72,25 @@ Use=true"
     fi
 fi
 
+# Language and formats chosen in the live session are propagated as KDE
+# configuration defaults; the LANG is also written to /etc/locale.conf —
+# read by the greeter and the console — but only when the image actually
+# provides that locale
+liveuser_locale_config="/home/liveuser/.config/plasma-localerc"
+if [ "$X_INSTALL_EXECUTION" = dryrun ] || [ -f "$liveuser_locale_config" ]; then
+    x::install_exec mkdir -p "$X_INSTALL_TARGET_ROOT/etc/xdg"
+    x::install_exec install -m 0644 "$liveuser_locale_config" "$X_INSTALL_TARGET_ROOT/etc/xdg/plasma-localerc"
+    liveuser_lang=''
+    if [ "$X_INSTALL_EXECUTION" != dryrun ]; then
+        liveuser_lang=$(sed -n 's/^LANG=//p' "$liveuser_locale_config" 2>/dev/null | head -n1)
+    fi
+    if [ -z "$liveuser_lang" ]; then
+        :
+    elif x::install_locale_supported "$liveuser_lang"; then
+        x::install_write_file "$X_INSTALL_TARGET_ROOT/etc/locale.conf" <<< "LANG=$liveuser_lang"
+    else
+        x::install_log "language '$liveuser_lang' is not supported by the image; keeping the system default"
+    fi
+fi
+
 x::install_progress $X_INSTALL_PERCENTAGE_MAX "Target system configured."

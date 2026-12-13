@@ -74,6 +74,32 @@ x::install_write_file() {
     printf '%s' "$content" > "$path"
 }
 
+x::install_set_password() {
+    # Set a user password inside the target. The secret is fed to chpasswd
+    # on stdin and never appears as a command argument, so it cannot reach
+    # command events, the dry-run record, the frontend log, or the
+    # installation provenance preserved in the target.
+    local username=$1 password=$2
+    jq -cn --arg root "$X_INSTALL_TARGET_ROOT" '{type:"command",argv:["chpasswd","--root",$root]}'
+    if [ -z "$username" ] || [ -z "$password" ]; then
+        x::install_error internal_error "Empty user or password for chpasswd"
+        return 1
+    fi
+    x::install_log "set password for $username"
+    if [ "$X_INSTALL_EXECUTION" = dryrun ]; then
+        return 0
+    fi
+    printf '%s:%s\n' "$username" "$password" | chpasswd --root "$X_INSTALL_TARGET_ROOT" >&2
+}
+
+# True when the image provides a locale: 'locale -a' spells encodings as
+# '.utf8' while KDE records them as '.UTF-8', so names are normalized
+x::install_locale_supported() {
+    local wanted=${1,,}
+    wanted=${wanted/.utf-8/.utf8}
+    locale -a 2>/dev/null | grep -qiFx "$wanted"
+}
+
 # 'physical' execution (real changes) is currently allowed only on
 # Fedora 45; every other distro stays 'dryrun'-only
 x::install_physical_allowed() {

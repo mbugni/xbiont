@@ -17,7 +17,7 @@ The frontend runs unprivileged. Privileged backend requests are re-executed thro
 
 ## Backend protocol
 
-Supported backend requests are `partition`, `boot`, `summary`, and `install`. A request is one JSON object containing only the optional string keys `target` and `boot_mode`.
+Supported backend requests are `partition`, `boot`, `summary`, and `install`. A request is one JSON object containing only the optional string keys `target` and `boot_mode`; `summary` and `install` requests additionally require a `user` object with the string keys `full_name`, `username`, and `password_b64` (the account password, base64-encoded); a missing `user` is an error in physical mode, while dry-run substitutes a placeholder account so the preview covers the account step without real user data. The account is validated before any authorization is requested: a non-reserved username matching `^[a-z_][a-z0-9_-]{0,31}$`, a full name without `:` or newlines, and a non-empty password without newlines.
 
 Execution is selected exclusively through `X_INSTALL_EXECUTION` when the installer starts and must not be modified by backend requests, installation steps, or the graphical interface. Once selected, the same mode is used through completion:
 
@@ -34,7 +34,7 @@ Backend events are newline-delimited JSON objects on stdout. Diagnostics, comman
 | ----------- | ------------------------------------------------ |
 | `targets`   | Available disks and partitions                   |
 | `boot`      | Boot-mode choices and the default selection      |
-| `plan`      | Installation preview, constraints, and warnings  |
+| `plan`      | Installation preview, account, constraints, and warnings |
 | `progress`  | Progress percentage and user-facing step message |
 | `command`   | Command or file-write operation being performed  |
 | `error`     | Structured failure code and message              |
@@ -60,6 +60,7 @@ Known limitation: all same-family installations on one ESP share `grubx64.efi`'s
 - revalidate target and boot selections before any target mutation;
 - keep `dryrun` non-mutating, make it exercise validation and command construction, and never allow requests or the interface to replace the selected mode;
 - emit every mutating command through `x::install_exec` or `x::install_write_file`;
+- keep secrets inside the request object on stdin and feed them to target commands through stdin — never as command arguments or environment variables, so they cannot reach command events, logs, the pkexec journal record, or the preserved installation provenance;
 - treat empty command arguments as internal scripting errors, including in dry-run mode;
 - redirect real command output away from stdout so the JSON stream remains machine-readable;
 - return meaningful nonzero statuses for validation, authorization, and step failures;
@@ -70,7 +71,7 @@ Known limitation: all same-family installations on one ESP share `grubx64.efi`'s
 The install request executes these steps in order:
 
 ```text
-partitioning → formatting → mounting → copying → configuration → boot-setup → post-installation
+partitioning → formatting → mounting → copying → configuration → account → boot-setup → post-installation
 ```
 
 Each step runs in its own subshell. Therefore shell variables do not propagate from one step to the next. UUIDs and other cross-step state are persisted explicitly through `X_INSTALL_STATE_FILE` using `x::install_state_set` and `x::install_state_load`.
@@ -81,8 +82,8 @@ The ordering is intentional: storage layout, fstab, and regional configuration a
 
 - The root filesystem and its GPT partition entry are labeled `ROOT_<distro code>` (e.g. `ROOT_FC45`) via `x::install_root_label`, so multiple installations on the same disk stay distinguishable; the label is truncated to the filesystem limit. The ESP and the legacy BIOS-boot partition carry the fixed labels `BOOT_ESP` and `BOOT_BIOS` instead, since they are shared by all installations.
 - `/etc/fstab` is generated deterministically from the captured target layout.
-- Regional settings selected during the live phase are copied from the running live system, not from the immutable image.
-- `/etc/plasma-setup-done` is removed so live regional completion does not suppress installed personal setup.
+- Regional settings selected in the live session are copied from the running live system, not from the immutable image. The live KDE `kxkbrc` and `plasma-localerc` settings are installed as `/etc/xdg` defaults; a liveuser `LANG` supported by the image is also written to `/etc/locale.conf` for the greeter and console.
+- The main user account is created inside the target with `useradd --root` and the sudo-capable group (`wheel`, `sudo` on Debian). The password is set by `x::install_set_password`, which feeds it to `chpasswd` on stdin; it is held in a non-exported variable and never appears as a command argument or in `x::log_error` environment dumps.
 - Live-only polkit and sudoers privilege exceptions are excluded from the target copy.
 - A fresh target machine ID is created before `kernel-install` and `grub2-mkconfig`, because BLS entry names embed it.
 - `/var/lib/dbus` is created when necessary before linking `var/lib/dbus/machine-id` to `/etc/machine-id`; distributions using `dbus-broker` do not necessarily create that compatibility directory.

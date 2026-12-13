@@ -54,18 +54,6 @@ function x::log_error() {
     x::log_format 'ERROR' "$@"
 }
 
-function x::system_has_regular_user() {
-    local uid_min uid_max
-    uid_min=$(awk '$1 == "UID_MIN" { print $2; exit }' /etc/login.defs 2>/dev/null)
-    uid_max=$(awk '$1 == "UID_MAX" { print $2; exit }' /etc/login.defs 2>/dev/null)
-    uid_min=${uid_min:-1000}
-    uid_max=${uid_max:-65000}
-    getent passwd | awk -F: -v min="$uid_min" -v max="$uid_max" '
-        $3 >= min && $3 <= max && $1 != "liveuser" && $1 != "plasma-setup" { found=1; exit }
-        END { exit !found }
-    '
-}
-
 # Short distribution code used in image names and labels (e.g. fc45,
 # deb13, c10s). An explicitly preset X_DISTRO_CODE — like the
 # image-template distro configuration — always wins; otherwise the code

@@ -7,11 +7,6 @@
 
 x::install_progress $X_INSTALL_PERCENTAGE_MIN "Finalizing the installation..."
 
-# Prepare plasma-setup for the installed first boot (Phase 3). The live
-# completion flag must not leak into the target; runtime system setup converges
-# the plasma-setup modules before starting it.
-x::install_exec rm -f "$X_INSTALL_TARGET_ROOT/etc/plasma-setup-done"
-
 # Preserve installation troubleshooting artifacts in the target: the
 # installer command log and the journal of the live installation boot
 install_log_file="${X_ACTIONABLE_LOG_DIR:-/var/log/xbiont}/${X_ACTIONABLE_SERVICE:-run}-${X_ACTIONABLE_REQUEST:-installer}.log"
@@ -44,7 +39,7 @@ if [ "$X_INSTALL_EXECUTION" = dryrun ] || [ -x "$X_INSTALL_TARGET_ROOT/sbin/rest
     if [ "$X_INSTALL_BOOT_TYPE" = "UEFI" ]; then
         restorecon_excludes=(-e /boot/efi)
     fi
-    for relabel_dir in boot etc root usr/lib usr/lib64 var/lib var/log; do
+    for relabel_dir in boot etc home root usr/lib usr/lib64 var/lib var/log; do
         # Missing paths are skipped, like Anaconda's SetContextsTask
         if [ "$X_INSTALL_EXECUTION" != dryrun ] && [ ! -d "$X_INSTALL_TARGET_ROOT/$relabel_dir" ]; then
             x::install_log "relabel: skipping missing /$relabel_dir"

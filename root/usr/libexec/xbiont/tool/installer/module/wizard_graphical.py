@@ -1,3 +1,6 @@
+import base64
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -101,6 +104,39 @@ class Installer(QtWidgets.QWizard):
         self.boot.buttonToggled.connect(lambda *_: self.invalidate_plan())
         layout.addWidget(boot_group)
         layout.addStretch()
+
+        self.dryrun = os.environ.get("X_INSTALL_EXECUTION") == "dryrun"
+        account_subtitle = "Create the main user of the installed system."
+        if self.dryrun:
+            account_subtitle += " Leave all fields empty to preview the installation with a placeholder account."
+        self.account_page, layout = self.create_page("User account", account_subtitle)
+        account_form = QtWidgets.QFormLayout()
+        self.full_name = QtWidgets.QLineEdit()
+        account_form.addRow("Full name", self.full_name)
+        self.username = QtWidgets.QLineEdit()
+        self.username.setMaxLength(32)
+        account_form.addRow("Username", self.username)
+        self.password = QtWidgets.QLineEdit()
+        self.password.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
+        # The reveal controls let the user verify what was typed with the
+        # current keyboard layout; the same layout is propagated to the
+        # installed system, so what is visible here is what the greeter gets
+        self.reveal_action = self.add_password_reveal(self.password)
+        account_form.addRow("Password", self.password)
+        self.password_confirm = QtWidgets.QLineEdit()
+        self.password_confirm.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
+        self.reveal_confirm_action = self.add_password_reveal(self.password_confirm)
+        account_form.addRow("Confirm password", self.password_confirm)
+        layout.addLayout(account_form)
+        layout.addStretch()
+        # The suggested username keeps updating until the field is edited
+        self.username_custom = False
+        self.username.textEdited.connect(lambda *_: setattr(self, "username_custom", True))
+        self.full_name.textChanged.connect(self.suggest_username)
+        self.account_page.isComplete = self.account_page_complete
+        for field in (self.full_name, self.username, self.password, self.password_confirm):
+            field.textChanged.connect(lambda *_: self.account_page.completeChanged.emit())
+            field.textChanged.connect(lambda *_: self.invalidate_plan())
 
         self.review_page, layout = self.create_page("Review installation", "Confirm the choices below before continuing.")
         self.review_warning = QtWidgets.QLabel()
@@ -208,6 +244,54 @@ class Installer(QtWidgets.QWizard):
             self.boot_manual.isChecked() and self.boot.checkedButton() is not None
         )
 
+    def suggest_username(self, text):
+        if not self.username_custom:
+            self.username.setText(re.sub(r"[^a-z0-9_-]", "", text.lower().replace(" ", "")))
+
+    def account_fields_empty(self):
+        return not any((
+            self.full_name.text(),
+            self.username.text(),
+            self.password.text(),
+            self.password_confirm.text(),
+        ))
+
+    def account_page_complete(self):
+        # Mirrors the backend validation in wizard@request.sh: a valid,
+        # non-reserved username, a full name, and matching passwords.
+        # A dry-run preview may skip the account entirely: the backend
+        # substitutes a placeholder; partial input must be complete anyway
+        if self.dryrun and self.account_fields_empty():
+            return True
+        username = self.username.text()
+        return (
+            bool(self.full_name.text().strip())
+            and re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", username) is not None
+            and username not in ("root", "liveuser", "plasma-setup", "nobody")
+            and bool(self.password.text())
+            and self.password.text() == self.password_confirm.text()
+        )
+
+    def add_password_reveal(self, field):
+        # Theme icons are not guaranteed (minimal images, non-KDE
+        # sessions): the action falls back to its text label when none
+        # resolves
+        action = QtGui.QAction("Show password", self)
+        for icon_name in ("view-reveal", "view-visible", "visibility"):
+            icon = QtGui.QIcon.fromTheme(icon_name)
+            if not icon.isNull():
+                action.setIcon(icon)
+                break
+        action.setCheckable(True)
+        action.toggled.connect(lambda revealed: self.reveal_password(field, action, revealed))
+        field.addAction(action, QtWidgets.QLineEdit.ActionPosition.TrailingPosition)
+        return action
+
+    def reveal_password(self, field, action, revealed):
+        mode = QtWidgets.QLineEdit.EchoMode.Normal if revealed else QtWidgets.QLineEdit.EchoMode.Password
+        field.setEchoMode(mode)
+        action.setText("Hide password" if revealed else "Show password")
+
     def boot_options(self, event):
         if event["type"] != "boot":
             return
@@ -236,7 +320,19 @@ class Installer(QtWidgets.QWizard):
         target_item = self.targets.selectedItems()[0]
         target = target_item.data(0, QtCore.Qt.ItemDataRole.UserRole) or target_item.text(0)
         boot = self.boot_automatic if self.boot_automatic.isChecked() else self.boot.checkedButton()
-        return {"target": target, "boot_mode": boot.property("boot_mode")}
+        # The password is base64-encoded for transport: the field is
+        # consumed by chpasswd on stdin and must never appear as a command
+        # argument, where it would be logged. An untouched account page in
+        # dry-run mode sends no account at all: the backend uses a
+        # placeholder
+        selections = {"target": target, "boot_mode": boot.property("boot_mode")}
+        if not (self.dryrun and self.account_fields_empty()):
+            selections["user"] = {
+                "full_name": self.full_name.text().strip(),
+                "username": self.username.text(),
+                "password_b64": base64.b64encode(self.password.text().encode()).decode(),
+            }
+        return selections
 
     def request_plan(self):
         self.invalidate_plan()
@@ -346,6 +442,7 @@ class Installer(QtWidgets.QWizard):
         if target.get("kind") == "disk":
             self.review_row(REVIEW_CHECK, f"Layout: {event['layout']}", field_warning("layout"))
         self.review_row(REVIEW_CHECK, f"Boot mode: {event['boot_mode']}", field_warning("boot_mode"))
+        self.review_row(REVIEW_CHECK, f"Account: {event['account']}", field_warning("account"))
         for field, messages in warnings_by_field.items():
             self.review_row(REVIEW_WARNING, f"{field}: {'; '.join(messages)}")
         if physical_execution:
@@ -362,7 +459,7 @@ class Installer(QtWidgets.QWizard):
         physical = self.execution == "physical"
         subtitle = "The installation will modify the selected device." if physical else "Commands are recorded, not executed."
         self.progress_page.setSubTitle(subtitle)
-        self.process = Backend(self, "install", {"target": self.plan["target"]["path"], "boot_mode": self.plan["boot_mode"]})
+        self.process = Backend(self, "install", {**self.selections(), "target": self.plan["target"]["path"], "boot_mode": self.plan["boot_mode"]})
         self.process.message.connect(self.read_progress)
         self.process.diagnostic.connect(self.log_text)
         self.process.finished.connect(self.finished_preview)

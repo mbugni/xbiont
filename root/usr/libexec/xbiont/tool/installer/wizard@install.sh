@@ -18,8 +18,8 @@ trap 'rm -f "$X_INSTALL_STATE_FILE"' EXIT
 # Step order follows the live-image install pipeline: fstab and regional
 # settings (late storage/OS configuration) precede bootloader setup, so the
 # initramfs is regenerated only after every configuration is in place
-steps=(partitioning formatting mounting copying configuration boot-setup post-installation)
-ranges=(5 15 30 40 80 90 96 100)
+steps=(partitioning formatting mounting copying configuration account boot-setup post-installation)
+ranges=(5 15 30 40 80 85 90 96 100)
 for i in "${!steps[@]}"; do
     export X_INSTALL_STEP=${steps[i]}
     export X_INSTALL_PERCENTAGE_MIN=${ranges[i]}

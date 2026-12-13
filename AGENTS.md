@@ -91,7 +91,7 @@ Read `docs/installer.md` before changing the installer. Critical constraints:
 
 - Fedora and CentOS disable weak dependencies; Debian 13 disables APT recommendations. Functionally required packages must be explicit in Kiwi XML.
 - Generated images must not embed machine-specific identity or entropy.
-- Live plasma-setup completion state must not leak into an installed target.
+- Live session state must not leak into an installed target.
 - Cleanup must verify lifecycle and the applicable package, user, process, and time guards before each removal.
 - zram setup must verify the real zram/swap state before changing it.
 

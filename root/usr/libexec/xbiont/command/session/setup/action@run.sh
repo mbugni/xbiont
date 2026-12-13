@@ -5,11 +5,6 @@
 #
 # session-setup/action@run: interactive session configuration
 
-if [ "$(id -un 2>/dev/null)" = "plasma-setup" ]; then
-    x::log_info 'Skipping session setup for the temporary plasma-setup wizard session'
-    exit 0
-fi
-
 X_DESKTOP_CODENAME="${XDG_CURRENT_DESKTOP:-$XDG_SESSION_DESKTOP}"
 
 case "$X_DESKTOP_CODENAME" in

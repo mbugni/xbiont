@@ -79,27 +79,25 @@ Adjust the image path and replace `/dev/sdX` with the whole USB device, not a pa
 
 ## Boot and install the system
 
-The interactive setup is split into three independent phases.
+Decisions are made at the right time and only once: localization is embedded in the image at build time, while storage, boot mode, and the main user account are configured during installation. The live session needs no setup wizard; regional preferences can be adjusted there through the standard system settings.
 
-### Phase 1 — regional setup
+### Live session
 
-At live boot, `xbiont-system-setup.service` prepares the system before the display manager starts. It creates or verifies the `liveuser` account, applies seat settings, and, when `plasma-setup` is available, requests a temporary regional setup session for language, keyboard, and timezone. Completing that phase returns to the normal `liveuser` Plasma session.
+At live boot, `xbiont-system-setup.service` prepares the system before the display manager starts. It creates or verifies the `liveuser` account, applies seat settings, and configures display-manager autologin.
 
-The regional choices belong to the live system and are inputs for installation; they must not mark the installed system as already configured.
+The regional choices made in the live session belong to the live system and are inputs for installation; they must not mark the installed system as already configured.
 
-`xbiont-session-setup.service` is a systemd user service tied to the graphical session. It skips the temporary `plasma-setup` user and detects the actual desktop session rather than assuming Plasma or Trinity.
+`xbiont-session-setup.service` is a systemd user service tied to the graphical session. It detects the actual desktop session rather than assuming Plasma or Trinity.
 
-### Phase 2 — disk installation
+### Disk installation
 
-The live session provides an installer launcher. Fedora 45 currently uses the Xbiont installer; Fedora 43/44 and CentOS 10 use Anaconda, while Debian uses Calamares. The Xbiont installer validates request data before requesting elevation, revalidates the target and boot selections before mutation, presents the destructive operation plan before execution, copies the live image, writes storage configuration, propagates regional settings, installs or regenerates bootloader artifacts, and removes live-only completion state from the target.
+The live session provides an installer launcher. Fedora 45 currently uses the Xbiont installer; Fedora 43/44 and CentOS 10 use Anaconda, while Debian uses Calamares. The Xbiont installer validates request data before requesting elevation, revalidates the target, boot, and account selections before mutation, presents the destructive operation plan before execution, copies the live image, writes storage configuration, propagates regional settings, creates the main user account, and installs or regenerates bootloader artifacts.
 
 The native installer's protocol, step ordering, and storage invariants are documented in the [installer documentation](./installer.md).
 
-### Phase 3 — personal setup
+### First installed boot
 
-At the first installed boot, `xbiont-system-setup.service` converges `plasma-setup`, when available, to the account and completion modules and requests the temporary setup session until a regular user exists. After completion, the normal display-manager greeter is restored.
-
-The convergence process can move inactive upstream module directories out of `/usr/share/plasma/packages`. Cleanup should restore or otherwise account for those moves before package removal so RPM can remove its own files cleanly. The current implementation does not do this yet; the gap is documented in the [development documentation](./development.md#known-legacy-gaps).
+The installed system boots directly to the display-manager greeter with no setup phase: the main user account is created during installation and every other setting is adjusted through the standard system settings.
 
 ### zram setup
 
@@ -107,8 +105,8 @@ The convergence process can move inactive upstream module directories out of `/u
 
 ### Maintenance and cleanup
 
-`xbiont-system-cleanup.timer` starts cleanup after boot and then weekly. Cleanup runs only on installed systems, and each removal must verify the guards applicable to it. Package presence is checked before package removal; plasma-setup removal additionally requires a regular user, no active setup process, and the time guard described below.
+`xbiont-system-cleanup.timer` starts cleanup after boot and then weekly. Cleanup runs only on installed systems, and each removal must verify the guards applicable to it. Package presence is checked before package removal.
 
-Cleanup removes image-build residues, live-boot support, and distribution-specific installation residues that are no longer required. It is not a general user-data cleanup mechanism. Completed `plasma-setup` support is retained for a 24-hour recovery window, and is removed only when a regular user exists and no setup process is active. On physical machines, virtual-machine guest agents are removed; on virtual machines they are retained.
+Cleanup removes image-build residues, live-boot support, and distribution-specific installation residues that are no longer required. It is not a general user-data cleanup mechanism. On physical machines, virtual-machine guest agents are removed; on virtual machines they are retained.
 
 Package ownership is not explicitly tracked: cleanup cannot distinguish an image-installed package from a later deliberate user reinstall. This ownership gap is documented in the [development documentation](./development.md#known-legacy-gaps).
