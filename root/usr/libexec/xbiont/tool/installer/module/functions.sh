@@ -100,12 +100,6 @@ x::install_locale_supported() {
     locale -a 2>/dev/null | grep -qiFx "$wanted"
 }
 
-# 'physical' execution (real changes) is currently allowed only on
-# Fedora 45; every other distro stays 'dryrun'-only
-x::install_physical_allowed() {
-    [ "${X_DISTRO_ID:-}" = "fedora" ] && [ "${X_DISTRO_VERSION%%.*}" = "45" ]
-}
-
 # State shared between install steps (each step runs in its own subshell,
 # so values like filesystem UUIDs are persisted through a state file).
 x::install_state_load() {

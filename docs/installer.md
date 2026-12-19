@@ -1,6 +1,6 @@
 # Xbiont installer
 
-The native Xbiont installer lives in `root/usr/libexec/xbiont/tool/installer/`. It currently supports real installation execution only on Fedora 45. The other installation paths are selected through `xbiont image install`: Fedora 43/44 and CentOS 10 use Anaconda, while Debian uses Calamares.
+The native Xbiont installer lives in `root/usr/libexec/xbiont/tool/installer/` and is distro-independent: which installer procedure a live session launches is selected by `xbiont image install` — the Xbiont installer on Fedora 44 and 45, Anaconda on Fedora 43 (end-of-life) and CentOS 10, Calamares on Debian.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ Supported backend requests are `partition`, `boot`, `summary`, and `install`. A 
 
 Execution is selected exclusively through `X_INSTALL_EXECUTION` when the installer starts and must not be modified by backend requests, installation steps, or the graphical interface. Once selected, the same mode is used through completion:
 
-- `physical` is the default and performs real changes; it is currently allowed only when `X_DISTRO_ID=fedora` and the major `X_DISTRO_VERSION` is `45`;
+- `physical` is the default and performs real changes; it is not gated on the distribution;
 - `dryrun` records the operations without mutating the system and is available only when explicitly selected through `X_INSTALL_EXECUTION=dryrun`.
 
 Here `physical` is an installer execution mode meaning real mutation. It is independent of `X_SYSTEM_RUNTIME=physical`, which describes non-virtualized hardware. Requests containing an `execution` key are invalid. A non-mutating diagnostic run can be started explicitly with `xbiont run installer X_INSTALL_EXECUTION=dryrun`.

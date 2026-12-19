@@ -33,7 +33,7 @@ The following table illustrates the supported distributions and their intended t
 | Debian 11    | i686, x86_64 | 2001-2010           | Trinity R14.1.x |
 | Debian 12-13 | x86_64       | 2011-2025           | KDE Plasma 5/6  |
 | CentOS 10    | x86-64-v3    | 2025-now            | KDE Plasma 6.x  |
-| Fedora 43-45 | x86_64       | 2025-now            | KDE Plasma 6.x  |
+| Fedora 44-45 | x86_64       | 2025-now            | KDE Plasma 6.x  |
 
 Each distribution is a distinct climate zone within this ecosystem. Fedora exposes Xbiont to rapid change, Debian 12/13 and CentOS 10 preserve proven stability, and Debian 11 preserves a legacy habitat for older hardware.
 

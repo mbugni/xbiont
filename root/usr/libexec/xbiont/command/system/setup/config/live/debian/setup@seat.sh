@@ -41,6 +41,6 @@ if [ -f /etc/xdg/autostart/org.kde.discover.notifier.desktop ]; then
     desktop-file-edit --set-key=Hidden --set-value=true /etc/xdg/autostart/org.kde.discover.notifier.desktop
 fi
 
-if [ ! -f /usr/share/applications/image-install.desktop ]; then
-    x::setup_installer_application
-fi
+# The shared image-install.desktop resource is always present in the
+# image: the distro launcher replaces it, the hiding still has to run
+x::setup_installer_application

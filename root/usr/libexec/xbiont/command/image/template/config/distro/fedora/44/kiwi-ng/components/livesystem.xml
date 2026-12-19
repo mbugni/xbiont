@@ -16,10 +16,6 @@
 		<file name="iso-esp-excludes.yaml" target="image/exclude_files_efifatimage.yaml"/>
 		<!-- Graphical boot -->
 		<package name="plymouth-theme-spinner"/>
-		<!-- Anaconda installer -->
-		<package name="anaconda"/>
-		<package name="anaconda-install-env-deps"/>
-		<package name="anaconda-live"/>
 		<!-- Virtual machine guest agents -->
 		<package name="qemu-guest-agent"/>
 		<package name="spice-vdagent"/>

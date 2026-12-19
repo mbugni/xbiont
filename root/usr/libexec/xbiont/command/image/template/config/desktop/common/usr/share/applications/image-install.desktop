@@ -211,7 +211,7 @@ Comment[zh_HK]=將即時 CD 安裝至你的硬碟上
 Comment[zh_TW]=將 Live CD 安裝至您的硬碟上
 Comment=Install the live CD to your hard disk
 Categories=System;
-Exec=/usr/bin/xbiont run installer
+Exec=/usr/bin/xbiont image install
 Terminal=false
 Type=Application
 # TRANSLATORS: Icon name, probably should not be translated

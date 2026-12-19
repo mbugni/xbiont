@@ -91,7 +91,7 @@ The regional choices made in the live session belong to the live system and are 
 
 ### Disk installation
 
-The live session provides an installer launcher. Fedora 45 currently uses the Xbiont installer; Fedora 43/44 and CentOS 10 use Anaconda, while Debian uses Calamares. The Xbiont installer validates request data before requesting elevation, revalidates the target, boot, and account selections before mutation, presents the destructive operation plan before execution, copies the live image, writes storage configuration, propagates regional settings, creates the main user account, and installs or regenerates bootloader artifacts.
+The live session provides an installer launcher. Fedora 44 and 45 use the Xbiont installer; Fedora 43 (end-of-life) and CentOS 10 use Anaconda, while Debian uses Calamares. The Xbiont installer validates request data before requesting elevation, revalidates the target, boot, and account selections before mutation, presents the destructive operation plan before execution, copies the live image, writes storage configuration, propagates regional settings, creates the main user account, and installs or regenerates bootloader artifacts.
 
 The native installer's protocol, step ordering, and storage invariants are documented in the [installer documentation](./installer.md).
 

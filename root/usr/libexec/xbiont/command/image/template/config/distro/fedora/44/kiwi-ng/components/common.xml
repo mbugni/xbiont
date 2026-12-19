@@ -20,6 +20,8 @@
 		<package name="procps-ng"/>
 		<package name="selinux-policy-targeted"/>
 		<package name="sudo"/>
+		<package name="systemd-pam"/>
+		<package name="tar"/>
 		<package name="util-linux"/>
 		<!-- Firmware -->
 		<package name="linux-firmware"/>
@@ -57,10 +59,12 @@
 		<package name="wpa_supplicant"/>
 		<!-- Fileystem support -->
 		<package name="btrfs-progs"/>
+		<package name="cryptsetup"/>
 		<package name="dosfstools"/>
 		<package name="e2fsprogs"/>
 		<package name="exfatprogs"/>
 		<package name="f2fs-tools"/>
+		<package name="gdisk"/>
 		<package name="ntfs-3g"/>
 		<package name="xfsprogs"/>
 		<package name="parted"/>
@@ -68,6 +72,7 @@
 		<package name="rpm-plugin-systemd-inhibit"/>
 		<!-- package name="systemd-oomd-defaults"/ -->
 		<!-- Tools -->
+		<package name="jq"/>
 		<package name="psmisc"/>
 		<package name="clinfo"/>
 		<package name="htop"/>

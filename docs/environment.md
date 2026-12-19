@@ -39,7 +39,6 @@ The [README](../README.md#supported-distributions) contains the condensed user-f
 | Debian 12    | `debian`      | `12`               | `x86_64`           |
 | Debian 13    | `debian`      | `13`               | `x86_64`           |
 | CentOS 10    | `centos`      | `10`               | `x86_64`           |
-| Fedora 43    | `fedora`      | `43`               | `x86_64`           |
 | Fedora 44    | `fedora`      | `44`               | `x86_64`           |
 | Fedora 45    | `fedora`      | `45`               | `x86_64`           |
 

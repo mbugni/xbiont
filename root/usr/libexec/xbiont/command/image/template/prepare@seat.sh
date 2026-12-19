@@ -12,5 +12,8 @@ x::copy_and_resolve \
 
 x::log_info 'Copying desktop configuration...'
 x::copy_and_resolve \
+    "${X_TEMPLATE_CONFIG_DIR}/desktop/common" \
+    "${X_TEMPLATE_TARGET_DIR}/kiwi-ng/root"
+x::copy_and_resolve \
     "${X_TEMPLATE_CONFIG_DIR}/desktop/${X_DESKTOP_CODENAME}/${X_DESKTOP_VERSION}" \
     "${X_TEMPLATE_TARGET_DIR}/kiwi-ng/root"

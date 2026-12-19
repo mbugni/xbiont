@@ -19,7 +19,7 @@ When documentation and behavior disagree, inspect the executable code and real s
 - `root/usr/libexec/xbiont/tool/<tool>/` contains standalone tools.
 - `root/usr/libexec/xbiont/module/` contains core shell variables/functions.
 - `test/` is an optional local regression tree, currently ignored by git.
-- `root/usr/libexec/xbiont/command/image/template/config/` is the source of truth for Kiwi templates. Never edit generated output under a working directory's `image/template` as a substitute for editing these sources.
+- `root/usr/libexec/xbiont/command/image/template/config/` is the source of truth for Kiwi templates. Never edit generated output under a working directory's `image/template` as a substitute for editing these sources. Overlay layering: `console/` applies to every image, `desktop/common/` to shared graphical resources, `desktop/<codename>/<version>/` to desktop-specific ones. Place each resource in the most specific layer that covers it.
 
 ## Execution facts agents often get wrong
 
@@ -77,7 +77,7 @@ Read `docs/installer.md` before changing the installer. Critical constraints:
 
 - `X_INSTALL_EXECUTION` is the only execution-mode input; `physical` is the default, while `dryrun` must be explicitly selected and remain unchanged through completion;
 - backend requests and the graphical interface must not override the execution mode;
-- `physical` is currently allowed only on Fedora 45;
+- `physical` is distro-independent — which installer procedure runs is a launcher concern (`xbiont image install` executor dispatch), not a backend gate;
 - validate request shape and the fixed execution mode before pkexec elevation;
 - revalidate target and boot selections before mutation;
 - route mutations through `x::install_exec` or `x::install_write_file`;

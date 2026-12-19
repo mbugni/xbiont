@@ -7,11 +7,10 @@
 
 case "$X_DISTRO_ID" in
 "fedora")
-    if [ "${X_DISTRO_VERSION%%.*}" = "45" ]; then
-        X_INSTALL_EXECUTOR="xbiont"
-    else
-        X_INSTALL_EXECUTOR="anaconda"
-    fi
+    case "${X_DISTRO_VERSION%%.*}" in
+    44|45) X_INSTALL_EXECUTOR="xbiont" ;;
+    *) X_INSTALL_EXECUTOR="anaconda" ;;
+    esac
     ;;
 "centos")
     X_INSTALL_EXECUTOR="anaconda"

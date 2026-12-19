@@ -24,13 +24,7 @@ jq -e '
         and (.user | .password_b64 // "" | type == "string")))
 ' <<< "$request" >/dev/null
 case "$X_INSTALL_EXECUTION" in
-dryrun) ;;
-physical)
-    if ! x::install_physical_allowed; then
-        x::install_error invalid_mode "Physical installation is supported only on Fedora 45"
-        exit 1
-    fi
-    ;;
+dryrun|physical) ;;
 *)
     x::install_error invalid_mode "Unknown execution mode '$X_INSTALL_EXECUTION'"
     exit 1
